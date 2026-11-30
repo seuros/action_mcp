@@ -7,15 +7,6 @@ module ActionMCP
     class PromptsTest < ActiveSupport::TestCase
       include TransportMocks
 
-      PromptDefinition = Class.new(ActionMCP::Prompt) do
-        prompt_name "greeting"
-        argument :name, required: true
-
-        def perform
-          render(text: "Hello, #{name}", role: "user")
-        end
-      end
-
       TestSession = Struct.new(:registered_prompts, keyword_init: true)
 
       class TestTransport
@@ -30,7 +21,7 @@ module ActionMCP
       end
 
       setup do
-        @transport = TestTransport.new(TestSession.new(registered_prompts: [ PromptDefinition ]))
+        @transport = TestTransport.new(TestSession.new(registered_prompts: [ GreetingPrompt ]))
       end
 
       test "serializes prompt validation errors as JSON-RPC errors" do
@@ -52,14 +43,14 @@ module ActionMCP
 
         result = @transport.responses.sole[:result]
         assert_instance_of Hash, result
-        assert_equal "Hello, Ada", result[:messages].sole[:content][:text]
+        assert_equal "Please create a greeting for Ada", result[:messages].first[:content][:text]
       end
 
       test "exposes the request _meta to the prompt" do
-        prompt = PromptDefinition.new("name" => "Ada")
+        prompt = GreetingPrompt.new("name" => "Ada")
         prompt.define_singleton_method(:perform) { render(text: request_meta.to_json, role: "user") }
 
-        PromptDefinition.stub(:new, ->(*) { prompt }) do
+        GreetingPrompt.stub(:new, ->(*) { prompt }) do
           @transport.send_prompts_get("prompt-5", "greeting", { "name" => "Ada" }, { "example.com/trace" => "abc" })
         end
 

@@ -22,19 +22,7 @@ module ActionMCP
     end
 
     test "execution context persists through capability execution" do
-      tool = CalculateSumTool.new(a: 1, b: 2)
-      tool.with_context({ session: @session })
-
-      # Create a tool that checks context during execution
-      test_tool = Class.new(Tool) do
-        tool_name "context_test"
-
-        def perform
-          render(text: "Session ID: #{session&.id}")
-        end
-      end
-
-      instance = test_tool.new
+      instance = SessionProtocolVersionTool.new
       instance.with_context({ session: @session })
       result = instance.call
 
