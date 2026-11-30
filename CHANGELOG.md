@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.204.0](https://github.com/seuros/action_mcp/compare/action_mcp/v0.203.0...action_mcp/v0.204.0) (2026-11-30)
+
+
+### Features
+
+* **deps:** drop multi_json runtime dependency, use JSON directly ([97c8827](https://github.com/seuros/action_mcp/commit/97c88276ff91f76ea68b990932a1bf04bde800d7))
+
 ## [0.203.0](https://github.com/seuros/action_mcp/compare/action_mcp/v0.202.0...action_mcp/v0.203.0) (2026-11-10)
 
 
