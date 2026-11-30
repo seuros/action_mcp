@@ -3,7 +3,6 @@
 require "test_helper"
 
 module ActionMCP
-  ##
   # Security tests for Gateway authentication pattern
   # Tests various attack scenarios and security vulnerabilities
   class GatewaySecurityTest < ActiveSupport::TestCase

@@ -2,7 +2,6 @@
 
 require "test_helper"
 
-##
 # Tests MCP specification compliance for security requirements
 # Based on the released MCP 2025-11-25 authorization and transport specifications.
 class MCPSpecificationComplianceTest < ActionDispatch::IntegrationTest

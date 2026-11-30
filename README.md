@@ -1178,7 +1178,7 @@ bundle exec rails action_mcp:show_profile[profile_name]
 
 ### Linting
 
-RuboCop runs as a git pre-commit hook on staged Ruby files. Enable it once per clone:
+[Dictator](https://crates.io/crates/dictator) runs as a git pre-commit hook on staged changes (rules in `.dictate.toml`). Enable it once per clone:
 
 ```bash
 git config core.hooksPath .githooks

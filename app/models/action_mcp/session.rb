@@ -31,7 +31,6 @@
 # notes = ["messages:N_PLUS_ONE", "subscriptions:N_PLUS_ONE", "tasks:N_PLUS_ONE", "client_capabilities:NOT_NULL", "client_info:NOT_NULL", "prompt_registry:NOT_NULL", "protocol_version:NOT_NULL", "resource_registry:NOT_NULL", "server_capabilities:NOT_NULL", "server_info:NOT_NULL", "tool_registry:NOT_NULL", "id:LIMIT", "protocol_version:LIMIT", "role:LIMIT", "status:LIMIT", "status:INDEX"]
 # <rails-lens:schema:end>
 module ActionMCP
-  ##
   # Represents an MCP session, which is a connection between a client and a server.
   # Its role is to manage the communication channel and store information about the session,
   # such as client and server capabilities, protocol version, and session status.

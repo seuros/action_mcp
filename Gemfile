@@ -8,10 +8,6 @@ gemspec
 gem "falcon"
 gem "puma"
 
-# Omakase Ruby styling [https://github.com/rails/rubocop-rails-omakase/]
-gem "rubocop", require: false
-gem "rubocop-rails-omakase", require: false
-
 # Start debugger with binding.b [https://github.com/ruby/debug]
 gem "debug", ">= 1.0.0"
 gem "rails_app_version"
@@ -32,7 +28,6 @@ gem "bcrypt", "~> 3.1.7"
 gem "jwt"
 gem "warden"
 
-
 # Database adapters for testing
 gem "pg"
 gem "sqlite3", "~> 2.0"
@@ -51,6 +46,3 @@ gem "padded_cell", group: :test
 gem "listen", group: :development
 gem "rails_lens", require: false, group: :development
 
-gem "rubocop-minitest", "~> 0.41.0", group: :development
-
-gem "rubocop-rake", "~> 0.7.1", group: :development

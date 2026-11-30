@@ -10,6 +10,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  lint:
+    name: Lint (dictator)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up dictator
+        uses: seuros/setup-dictator@master
+
+      - name: Lint changed lines
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+        run: dictator lint --format github --diff "$BASE"
+
   test-javascript:
     name: Tests (vite-plugin-action-mcp)
     runs-on: ubuntu-latest

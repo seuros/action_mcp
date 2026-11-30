@@ -19,7 +19,7 @@ Maxitest.timeout = 5 # Kill any test hanging more than 5 seconds
 require "action_mcp/test_helper"
 require_relative "support/gateway_test_helper"
 
-## Configure ActiveRecord Fixtures
+# Configure ActiveRecord Fixtures
 # Note: maintain_test_schema! can cause issues with engine migrations
 # since the engine db/migrate has different timestamps than installed migrations
 # ActiveRecord::Migration.maintain_test_schema!
