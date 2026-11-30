@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.204.1](https://github.com/seuros/action_mcp/compare/action_mcp/v0.204.0...action_mcp/v0.204.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* stop loading ActiveModel-based classes during non-eager boots ([#264](https://github.com/seuros/action_mcp/issues/264)) ([9f6db8b](https://github.com/seuros/action_mcp/commit/9f6db8b0fa27fb3121f5efe5532e2732e38a1454))
+
 ## [0.204.0](https://github.com/seuros/action_mcp/compare/action_mcp/v0.203.0...action_mcp/v0.204.0) (2026-11-30)
 
 
