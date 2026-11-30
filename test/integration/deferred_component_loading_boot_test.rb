@@ -19,6 +19,8 @@ class DeferredComponentLoadingBootTest < ActiveSupport::TestCase
       {
         deferred: ActionMCP.configuration.mcp_components_deferred?,
         weather_tool_loaded: Object.autoload?(:WeatherForecastTool).nil?,
+        capability_loaded: ActionMCP.autoload?(:Capability).nil?,
+        resource_template_loaded: ActionMCP.autoload?(:ResourceTemplate).nil?,
         tools: ActionMCP::ToolsRegistry.store.keys,
         resource_templates: ActionMCP::ResourceTemplatesRegistry.store.keys
       }
@@ -46,7 +48,7 @@ class DeferredComponentLoadingBootTest < ActiveSupport::TestCase
     FileUtils.remove_entry(@dir)
   end
 
-  test "a development boot defers app/mcp to the first registry read" do
+  test "a development boot defers app/mcp and the views manifest to the first registry read" do
     result_path = File.join(@dir, "result.json")
     env = {
       "RAILS_ENV" => "development",
@@ -66,7 +68,9 @@ class DeferredComponentLoadingBootTest < ActiveSupport::TestCase
     refute boot["weather_tool_loaded"]
     assert_empty boot["tools"]
     assert_empty boot["tools_defined_during_boot"]
-    assert_equal [ "dashboard_view" ], boot["resource_templates"]
+    assert_empty boot["resource_templates"]
+    refute boot["capability_loaded"], "ActionMCP::Capability (ActiveModel) loaded during boot"
+    refute boot["resource_template_loaded"], "ActionMCP::ResourceTemplate (ActiveModel) loaded during boot"
 
     assert_equal "WeatherForecastTool", result["found"]
     refute after_read["deferred"]

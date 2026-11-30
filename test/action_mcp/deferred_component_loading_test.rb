@@ -41,6 +41,24 @@ module ActionMCP
       ResourceTemplate.instance_variable_set(:@registered_templates, @registered_templates)
     end
 
+    def with_views_manifest
+      views = Dir.mktmpdir("action_mcp_views")
+      File.write(File.join(views, "probe-1a2b3c4d.js"), "console.log('probe');")
+      File.write(File.join(views, "manifest.json"), JSON.generate(
+        schemaVersion: 1,
+        views: {
+          "deferred_probe" => { "file" => "probe-1a2b3c4d.js", "uri" => "ui://views/deferred_probe.html?v=1a2b3c4d" }
+        }
+      ))
+      @config.active_profile = :minimal
+      @config.mcp_apps_enabled = true
+      @config.mcp_apps_views_path = views
+      yield
+    ensure
+      Apps::ViewManifest.send(:evict_generated_templates!)
+      FileUtils.remove_entry(views)
+    end
+
     def booting(eager_load: false, initialized: false, &)
       ActionMCP.stub(:configuration, -> { @config }) do
         Rails.configuration.stub(:eager_load, eager_load) do
@@ -217,6 +235,42 @@ module ActionMCP
       end
 
       assert_equal [ MCP_PATH ], @loads
+    end
+
+    test "booting without eager loading defers the views manifest to the first registry read" do
+      with_views_manifest do
+        booting do
+          @config.prepare_mcp_components
+
+          assert_predicate @config, :mcp_components_deferred?
+          refute ResourceTemplatesRegistry.store.key?("deferred_probe_view")
+
+          assert ResourceTemplatesRegistry.items.key?("deferred_probe_view")
+        end
+
+        refute_predicate @config, :mcp_components_deferred?
+        assert_empty @loads
+      end
+    end
+
+    test "resolving a view resource uri runs the pending load" do
+      with_views_manifest do
+        booting do
+          @config.prepare_mcp_components
+
+          assert_equal "ui://views/deferred_probe.html?v=1a2b3c4d",
+                       Apps::ViewManifest.resolve_resource_uri("ui://views/deferred_probe")
+        end
+      end
+    end
+
+    test "booting with eager loading registers the views manifest immediately" do
+      with_views_manifest do
+        booting(eager_load: true) { @config.prepare_mcp_components }
+
+        assert ResourceTemplatesRegistry.store.key?("deferred_probe_view")
+        refute_predicate @config, :mcp_components_deferred?
+      end
     end
 
     test "development reloads app/mcp on every prepare" do
