@@ -89,7 +89,7 @@ module ActionMCP
         assert_equal expected, text.to_h
 
         # Verify to_json returns valid JSON matching to_h
-        parsed = MultiJSON.parse(text.to_json, symbolize_keys: true)
+        parsed = JSON.parse(text.to_json, symbolize_names: true)
         assert_equal expected, parsed
       end
 

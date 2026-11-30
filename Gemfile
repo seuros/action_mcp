@@ -21,7 +21,6 @@ end
 
 gem "simplecov", require: false
 gem "solid_cache"
-gem "solid_queue"
 
 # Authentication for dummy app
 gem "bcrypt", "~> 3.1.7"
@@ -33,8 +32,6 @@ gem "pg"
 gem "sqlite3", "~> 2.0"
 # gem "redis"
 
-gem "faraday" # used by the client
-gem "webmock", group: :test # for testing HTTP requests
 gem "database_cleaner-active_record", group: :test
 gem "minitest", ">= 5.25", group: :test
 gem "minitest-mock", group: :test # Separate gem in Ruby 4.0+

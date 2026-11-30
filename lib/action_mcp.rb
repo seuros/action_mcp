@@ -3,7 +3,6 @@
 require "rails"
 require "active_support"
 require "active_support/rails"
-require "multi_json"
 require "concurrent"
 require "active_record/railtie"
 require "jsonrpc-rails"

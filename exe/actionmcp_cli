@@ -3,7 +3,6 @@
 
 require 'bundler/setup' # Ensure correct gem dependencies
 require 'optparse'
-require 'multi_json'
 require 'actionmcp'
 require 'action_mcp/client'
 require 'securerandom'
@@ -192,7 +191,7 @@ loop do
       else
         # Try parsing as JSON and creating a Request object
         begin
-          json = MultiJson.load(input)
+          json = JSON.parse(input)
           # Validate that the parsed JSON has the required fields
           if json['method']
             request = JSON_RPC::Request.new(
@@ -204,7 +203,7 @@ loop do
             puts "Invalid JSON-RPC request: missing 'method' field"
             next
           end
-        rescue MultiJson::ParseError => e
+        rescue JSON::ParserError => e
           puts "Invalid input: not a valid command or JSON. #{e.message}"
           next
         rescue JSON_RPC::JsonRpcError => e

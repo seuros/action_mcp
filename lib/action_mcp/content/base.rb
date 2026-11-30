@@ -30,7 +30,7 @@ module ActionMCP
       #
       # @return [String] The JSON representation.
       def to_json(*)
-        MultiJSON.generate(to_h, *)
+        JSON.generate(to_h, *)
       end
     end
   end

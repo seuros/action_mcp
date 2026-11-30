@@ -24,7 +24,7 @@ module ActionMCP
       pretty = json_normalise(line)
       log_frame("RX", :debug, GREEN_RX, pretty)
       super
-    rescue MultiJSON::ParseError => e
+    rescue JSON::ParserError => e
       log_frame("RX", :warn, YELLOW_ERR, "Bad JSON → #{e.message}")
       raise
     rescue StandardError => e
@@ -61,7 +61,7 @@ module ActionMCP
 
     # Accepts String, Hash, or any #to_json‑able object.
     def json_normalise(obj)
-      str = obj.is_a?(String) ? obj.strip : MultiJSON.generate(obj)
+      str = obj.is_a?(String) ? obj.strip : JSON.generate(obj)
       str.empty? ? "<empty frame>" : str
     end
   end

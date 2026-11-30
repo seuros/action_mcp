@@ -55,7 +55,7 @@ module ActionMCP
     end
 
     def to_json(*)
-      MultiJSON.generate(to_h, *)
+      JSON.generate(to_h, *)
     end
 
     def ==(other)

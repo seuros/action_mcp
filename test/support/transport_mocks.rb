@@ -54,13 +54,13 @@ module TransportMocks
     end
 
     def send_message(json)
-      parsed = MultiJSON.parse(json)
+      parsed = JSON.parse(json)
       @sent_messages << parsed
       @peer&.receive_message(json)
     end
 
     def receive_message(json)
-      parsed = MultiJSON.parse(json)
+      parsed = JSON.parse(json)
       send_capabilities_response(parsed["id"]) if parsed["method"] == "initialize"
       @initialized = true if parsed["method"] == "notifications/initialized"
       @handlers.each { |h| h.call(parsed) }
