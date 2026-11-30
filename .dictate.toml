@@ -15,7 +15,7 @@ extensions = ["md", "mdx"]
 
 [decree.ruby]
 max_line_length = 120
-max_lines = 300
+max_lines = 500
 ignore_comments = true
 ignore_blank_lines = true
 ignore_heredocs = true

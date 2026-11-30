@@ -348,13 +348,14 @@ module ActionMCP
       ensure_mcp_components_loaded if mcp_components_load_needed?
     end
 
-    # Loading app/mcp inside initialize! drags every model the tools reference into boot.
+    # Loading app/mcp or the views inside initialize! drags ActiveModel and every
+    # model the tools reference into boot.
     def prepare_mcp_components
       if defer_mcp_components_load?
-        @mcp_components_state = (:deferred if mcp_components_load_needed?)
+        @mcp_components_state = (:deferred if mcp_components_load_needed? || mcp_apps_enabled)
       else
         @mcp_components_state = nil
-        eager_load_if_needed
+        load_mcp_components
       end
     end
 
@@ -371,7 +372,7 @@ module ActionMCP
 
         @mcp_components_state = :loading
         begin
-          ensure_mcp_components_loaded
+          load_mcp_components
           @mcp_components_state = nil
         ensure
           @mcp_components_state = :deferred if @mcp_components_state == :loading
@@ -380,6 +381,12 @@ module ActionMCP
     end
 
     private
+
+    # Views register after app/mcp so rebuilt manifests replace stale templates on dev reloads.
+    def load_mcp_components
+      eager_load_if_needed
+      Apps::ViewManifest.load! if mcp_apps_enabled
+    end
 
     def defer_mcp_components_load?
       !Rails.configuration.eager_load && !Rails.application.initialized?

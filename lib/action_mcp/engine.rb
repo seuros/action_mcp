@@ -43,22 +43,16 @@ module ActionMCP
     end
 
     config.to_prepare do
-      # Only clear registries if we're in development mode
-      if Rails.env.development?
+      # Clear registries on development reloads; the boot-time prepare has nothing to clear
+      if Rails.env.development? && Rails.application.initialized?
         ActionMCP::ResourceTemplate.registered_templates.clear
         ActionMCP::ToolsRegistry.clear!
         ActionMCP::PromptsRegistry.clear!
       end
 
-      # Eager load MCP components if profile includes "all". Booting without
-      # eager loading defers them to the first registry read instead.
+      # Loads app/mcp (profile "all") and then the compiled MCP Apps views.
+      # Booting without eager loading defers both to the first registry read.
       ActionMCP.configuration.prepare_mcp_components
-
-      # Register compiled MCP Apps views after registries
-      # are (re)built. Runs on each dev reload so rebuilt view bundles/hashes
-      # are picked up without restarting the server; runs once at boot in
-      # production.
-      ActionMCP::Apps::ViewManifest.load! if ActionMCP.configuration.mcp_apps_enabled
     end
 
     initializer "action_mcp.insert_middleware" do |app|
@@ -87,14 +81,6 @@ module ActionMCP
 
     # Configure autoloading for the mcp/tools directory and identifiers
     initializer "action_mcp.autoloading", before: :set_autoload_paths do |app|
-      # Ensure ActionMCP base constants exist before Zeitwerk indexes app/mcp
-      # This prevents NameError when dependent gems have app/mcp
-      # directories with classes inheriting from ActionMCP::Tool, etc.
-      require "action_mcp/tool"
-      require "action_mcp/prompt"
-      require "action_mcp/resource_template"
-      require "action_mcp/gateway"
-
       mcp_path = app.root.join("app/mcp")
       identifiers_path = app.root.join("app/identifiers")
 

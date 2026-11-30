@@ -52,6 +52,7 @@ module ActionMCP
         # Resolves the stable URI declared by a tool to the content-addressed
         # resource URI currently registered from the compiled views manifest.
         def resolve_resource_uri(uri)
+          ActionMCP.configuration.load_deferred_mcp_components
           (@resource_uri_aliases || {}).fetch(uri, uri)
         end
 
