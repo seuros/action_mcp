@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.205.0](https://github.com/seuros/action_mcp/compare/action_mcp/v0.204.1...action_mcp/v0.205.0) (2026-12-08)
+
+
+### Features
+
+* **apps:** vendor ext-apps 2.0.4 ([8d4fc90](https://github.com/seuros/action_mcp/commit/8d4fc907564b9d9a29360bcc04b1db64a8ea30bf))
+
+
+### Bug Fixes
+
+* **apps:** bind ext-apps App class for the bridge bootstrap ([6e044f4](https://github.com/seuros/action_mcp/commit/6e044f4a3a23fa2ee7ff7ade82ee906aca487c15)), closes [#266](https://github.com/seuros/action_mcp/issues/266)
+
 ## [0.204.1](https://github.com/seuros/action_mcp/compare/action_mcp/v0.204.0...action_mcp/v0.204.1) (2026-11-30)
 
 
