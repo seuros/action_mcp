@@ -24,7 +24,7 @@ module ActionMCP
     # @modelcontextprotocol/ext-apps (app-with-deps export). Refresh with
     # bin/update-apps-bridge.
     BRIDGE_PACKAGE = "@modelcontextprotocol/ext-apps"
-    BRIDGE_VERSION = "1.7.4"
+    BRIDGE_VERSION = "2.0.4"
     BRIDGE_PATH = File.expand_path("apps/javascript/ext_apps.js", __dir__)
 
     # Local name for the bundle's App class (its export list only aliases a minified local).

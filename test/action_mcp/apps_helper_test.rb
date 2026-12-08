@@ -29,7 +29,7 @@ module ActionMCP
     end
 
     test "BRIDGE_VERSION matches the vendored bundle path" do
-      assert_equal "1.7.4", Apps::BRIDGE_VERSION
+      assert_equal "2.0.4", Apps::BRIDGE_VERSION
       assert_path_exists Apps::BRIDGE_PATH
     end
 
