@@ -27,13 +27,20 @@ module ActionMCP
     BRIDGE_VERSION = "1.7.4"
     BRIDGE_PATH = File.expand_path("apps/javascript/ext_apps.js", __dir__)
 
+    # Local name for the bundle's App class (its export list only aliases a minified local).
+    BRIDGE_APP_BINDING = "ActionMCPBridgeApp"
+    BRIDGE_APP_EXPORT = /\b([\w$]+) as App\b/
+
     module_function
 
-    # Raw ESM source of the vendored ext-apps browser bundle, with `</script>`
-    # sequences neutralized so it can be inlined into a <script> element.
-    # (`<\/` and `/` are identical inside JS strings and regexes.)
+    # Inlinable bundle source (`</script` neutralized) that binds BRIDGE_APP_BINDING.
     def bridge_source
-      @bridge_source ||= File.read(BRIDGE_PATH).gsub("</script", "<\\/script").freeze
+      @bridge_source ||= begin
+        source = File.read(BRIDGE_PATH).gsub("</script", "<\\/script")
+        local = source[BRIDGE_APP_EXPORT, 1] or
+          raise "#{BRIDGE_PATH} exports no App; re-run bin/update-apps-bridge"
+        "#{source}\nconst #{BRIDGE_APP_BINDING} = #{local};".freeze
+      end
     end
 
     def extension_settings

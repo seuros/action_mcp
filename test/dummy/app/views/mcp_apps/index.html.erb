@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>MCP Apps</title>
+  </head>
+  <body>
+    <h1>MCP Apps</h1>
+    <ul>
+      <% @tools.each do |tool| %>
+        <li><%= link_to tool.tool_name, mcp_app_path(tool.tool_name) %> <code><%= tool.ui_resource_uri %></code></li>
+      <% end %>
+    </ul>
+  </body>
+</html>

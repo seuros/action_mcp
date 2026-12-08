@@ -39,6 +39,14 @@ module ActionMCP
       assert_equal original, WeatherTool._meta
     end
 
+    test "ui_resource_uri resolves through the view manifest and is nil without renders_ui" do
+      resolver = ->(uri) { "#{uri}.html?v=abc123" }
+
+      assert_equal "ui://weather/dashboard.html?v=abc123",
+                   Apps::ViewManifest.stub(:resolve_resource_uri, resolver) { WeatherTool.ui_resource_uri }
+      assert_nil CalculateSumTool.ui_resource_uri
+    end
+
     test "weather dashboard resolves to HTML content with content-level _meta.ui" do
       response = resolve_mcp_resource("ui://weather/dashboard")
       content = response.contents.first

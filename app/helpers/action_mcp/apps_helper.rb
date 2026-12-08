@@ -31,10 +31,10 @@ module ActionMCP
       default_app_info = { name: app_name, version: app_version }.to_json
       bootstrap = <<~JS
         globalThis.ActionMCP = Object.freeze({
-          App,
+          App: #{Apps::BRIDGE_APP_BINDING},
           bridgeVersion: #{Apps::BRIDGE_VERSION.to_json},
           async connect({ appInfo, capabilities, handlers } = {}) {
-            const app = new App(appInfo ?? #{default_app_info}, capabilities ?? {});
+            const app = new #{Apps::BRIDGE_APP_BINDING}(appInfo ?? #{default_app_info}, capabilities ?? {});
             if (handlers) Object.assign(app, handlers);
             await app.connect();
             return app;

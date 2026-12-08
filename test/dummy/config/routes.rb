@@ -23,6 +23,8 @@ Rails.application.routes.draw do
     end
   end
 
+  resources :mcp_apps, only: [ :index, :show ]
+
   # Convenience routes for testing
   get "/", to: proc { [ 200, {}, [ "ActionMCP Dummy App - Gateway Authentication Demo" ] ] }
 end

@@ -53,14 +53,10 @@ namespace :action_mcp do
     missing_resources = Hash.new { |uris, uri| uris[uri] = [] }
 
     ActionMCP::ToolsRegistry.non_abstract.sort_by(&:name).each do |tool|
-      descriptor = tool.klass.to_h(protocol_version: ActionMCP.configuration.protocol_version)
-      meta = descriptor[:_meta] || descriptor["_meta"]
-      ui = meta && (meta[:ui] || meta["ui"])
-      next unless ui.is_a?(Hash)
-
-      resource_uri = ui[:resourceUri] || ui["resourceUri"]
+      resource_uri = tool.klass.ui_resource_uri
       next unless resource_uri
 
+      ui = tool.klass._meta[:ui] || tool.klass._meta["ui"]
       visibility = ui[:visibility] || ui["visibility"]
       widget = ActionMCP::ResourceTemplatesRegistry.find_template_for_uri(resource_uri, templates: widget_classes)
       destination = widget ? tools_by_widget[widget] : missing_resources[resource_uri]

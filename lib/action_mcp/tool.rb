@@ -184,6 +184,13 @@ module ActionMCP
         self._meta = _meta.deep_merge(ui: ui_meta)
       end
 
+      # The `ui://` URI this tool renders, resolved through the view manifest.
+      def ui_resource_uri
+        ui_meta = _meta[:ui] || _meta["ui"]
+        uri = ui_meta[:resourceUri] || ui_meta["resourceUri"] if ui_meta.is_a?(Hash)
+        uri && Apps::ViewManifest.resolve_resource_uri(uri)
+      end
+
       # Marks this tool as requiring consent before execution
       def requires_consent!
         self._requires_consent = true
@@ -511,13 +518,9 @@ module ActionMCP
       # Add _meta if present
       if _meta.any?
         resolved_meta = _meta.deep_dup
-        ui_meta = resolved_meta[:ui] || resolved_meta["ui"]
-        if ui_meta.is_a?(Hash)
-          resource_uri_key = :resourceUri if ui_meta.key?(:resourceUri)
-          resource_uri_key ||= "resourceUri" if ui_meta.key?("resourceUri")
-          if resource_uri_key
-            ui_meta[resource_uri_key] = Apps::ViewManifest.resolve_resource_uri(ui_meta[resource_uri_key])
-          end
+        if (resource_uri = ui_resource_uri)
+          ui_meta = resolved_meta[:ui] || resolved_meta["ui"]
+          ui_meta[ui_meta.key?(:resourceUri) ? :resourceUri : "resourceUri"] = resource_uri
         end
         result[:_meta] = resolved_meta
       end
@@ -708,7 +711,7 @@ module ActionMCP
     # @return [Symbol] The corresponding ActiveModel attribute type.
     def self.map_json_type_to_active_model_type(type)
       case type.to_s
-      when "number"        then :float # JSON Schema "number" maps to float; no distinct integer type in JSON Schema number.
+      when "number"        then :float # JSON Schema "number" has no integer subtype
       when "integer"       then :integer
       when "boolean"       then :boolean
       when "object"        then Types::HashType.new

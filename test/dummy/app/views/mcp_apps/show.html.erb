@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title><%= @tool.tool_name %> · MCP Apps host</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 1.5rem; }
+      iframe { width: 100%; min-height: 12rem; border: 1px solid #ccc; border-radius: 0.5rem; }
+      #host-status { font-weight: 600; }
+    </style>
+    <%# Classic script so the listener exists before the view's bridge posts ui/initialize. %>
+    <script>
+      window.addEventListener("message", ({ source, data }) => {
+        const frame = document.getElementById("view");
+        if (!frame || source !== frame.contentWindow || data?.jsonrpc !== "2.0") return;
+
+        const send = (message) => frame.contentWindow.postMessage({ jsonrpc: "2.0", ...message }, "*");
+        const setStatus = (text) => { document.getElementById("host-status").textContent = text; };
+
+        switch (data.method) {
+          case "ui/initialize":
+            send({
+              id: data.id,
+              result: {
+                protocolVersion: data.params.protocolVersion,
+                hostInfo: { name: "action-mcp-dummy-host", version: "1.0.0" },
+                hostCapabilities: {},
+                hostContext: { theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light" }
+              }
+            });
+            break;
+          case "ui/notifications/initialized":
+            send({ method: "ui/notifications/tool-result", params: JSON.parse(frame.dataset.toolResult) });
+            setStatus("connected");
+            break;
+          case "ui/notifications/size-changed":
+            frame.style.height = `${data.params.height}px`;
+            break;
+          default:
+            if (data.id !== undefined && data.method) {
+              send({ id: data.id, error: { code: -32601, message: `Method not found: ${data.method}` } });
+            }
+        }
+      });
+    </script>
+  </head>
+  <body>
+    <p><%= link_to "All apps", mcp_apps_path %> · <code><%= @tool.ui_resource_uri %></code> · <span id="host-status">connecting</span></p>
+    <%= tag.iframe id: "view", title: @tool.tool_name, srcdoc: @view_html, data: { tool_result: @tool_result } %>
+  </body>
+</html>

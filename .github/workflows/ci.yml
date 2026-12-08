@@ -98,6 +98,9 @@ jobs:
       - name: Run tests
         run: bin/rails test
 
+      - name: Run system tests (MCP Apps in headless Chrome)
+        run: bin/rails test:system
+
       - name: Run API-only host regression (edge only)
         if: matrix.rails-version == 'dev'
         env:
@@ -139,6 +142,9 @@ jobs:
 
       - name: Run tests
         run: bin/rails test
+
+      - name: Run system tests (MCP Apps in headless Chrome)
+        run: bin/rails test:system
 
       - name: Run API-only host regression (edge only)
         if: matrix.rails-version == 'dev'

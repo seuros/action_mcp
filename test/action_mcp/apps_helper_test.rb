@@ -14,6 +14,20 @@ module ActionMCP
       assert_includes source, "ui/initialize"
     end
 
+    test "bridge_source binds the exported App class for the inline bootstrap" do
+      local = File.read(Apps::BRIDGE_PATH)[Apps::BRIDGE_APP_EXPORT, 1]
+
+      assert local, "vendored bundle must export App"
+      assert Apps.bridge_source.end_with?("\nconst #{Apps::BRIDGE_APP_BINDING} = #{local};")
+    end
+
+    test "bootstrap references the bound App class" do
+      html = MCPAppRenderer.render(inline: "<%= mcp_app_bridge_tag %>")
+
+      assert_includes html, "App: #{Apps::BRIDGE_APP_BINDING},"
+      assert_includes html, "new #{Apps::BRIDGE_APP_BINDING}("
+    end
+
     test "BRIDGE_VERSION matches the vendored bundle path" do
       assert_equal "1.7.4", Apps::BRIDGE_VERSION
       assert_path_exists Apps::BRIDGE_PATH
