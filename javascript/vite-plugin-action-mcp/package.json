@@ -36,7 +36,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/client": "2.4.0",
-    "@modelcontextprotocol/core": "2.4.0",
+    "@modelcontextprotocol/core": "2.5.0",
     "@modelcontextprotocol/ext-apps": "2.0.4",
     "zod": "4.6.7"
   },
