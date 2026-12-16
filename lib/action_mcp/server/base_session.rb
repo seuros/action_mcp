@@ -68,6 +68,8 @@ module ActionMCP
         initialized
       end
 
+      def stateless? = false
+
       def begin_initialization!
         return false unless status == "pre_initialize" && !initialized?
 
@@ -137,7 +139,7 @@ module ActionMCP
       # Capability methods
       def server_capabilities_payload
         payload = {
-          protocolVersion: ActionMCP::LATEST_VERSION,
+          protocolVersion: ActionMCP::DEFAULT_PROTOCOL_VERSION,
           serverInfo: server_info,
           capabilities: capabilities_for_protocol(server_capabilities)
         }

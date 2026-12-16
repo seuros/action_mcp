@@ -9,7 +9,9 @@ Gem::Specification.new do |spec|
   spec.email       = [ 'terminale@gmail.com' ]
   spec.homepage    = 'https://github.com/seuros/action_mcp'
   spec.summary     = 'Lightweight Model Context Protocol (MCP) server toolkit for Ruby/Rails'
-  spec.description = 'A streamlined, production-focused toolkit for building MCP servers in Rails applications. Provides essential base classes, authentication gateways, and HTTP transport with minimal dependencies.'
+  spec.description = 'A streamlined, production-focused toolkit for building MCP servers in Rails applications. ' \
+                     'Provides essential base classes, authentication gateways, and HTTP transport ' \
+                     'with minimal dependencies.'
   spec.license     = 'MIT'
 
   spec.metadata['homepage_uri'] = spec.homepage
@@ -25,7 +27,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency 'addressable', '>= 2.8'
   spec.add_dependency 'concurrent-ruby', '>= 1.3.1'
   spec.add_dependency 'json_schemer', '>= 2.4'
-  spec.add_dependency 'jsonrpc-rails', '>= 0.6.0'
+  spec.add_dependency 'jsonrpc-rails', '>= 0.7.0'
   spec.add_dependency 'railties', '>= 8.1.0'
   spec.add_dependency 'zeitwerk', '>= 2.6.2', '< 3.0'
   spec.add_dependency 'state_machines-activerecord', '>= 0.100.0'

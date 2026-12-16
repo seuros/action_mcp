@@ -15,8 +15,12 @@ module ActionMCP
       end
     end
 
+    # @return [Hash{Symbol => Object}] what authenticate! identified, by identity name
+    attr_reader :identities
+
     def initialize(request)
       @request = request
+      @identities = {}
     end
 
     # called by your rack/websocket layer
@@ -88,6 +92,7 @@ module ActionMCP
     end
 
     def assign_identities(identities)
+      @identities = identities.to_h.transform_keys(&:to_sym)
       identities.each do |name, value|
         name_str = name.to_s
 

@@ -39,7 +39,8 @@ module ActionMCP
 
           _meta = params["_meta"] || params[:_meta] || {}
           task_params = params.key?("task") ? params["task"] : params[:task]
-          transport.send_tools_call(id, name, arguments, _meta, task_params)
+          input = params.to_h.stringify_keys.slice("inputResponses", "requestState")
+          transport.send_tools_call(id, name, arguments, _meta, task_params, input: input)
         end
 
         def extract_arguments(params)

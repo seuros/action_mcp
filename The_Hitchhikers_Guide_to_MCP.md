@@ -2,7 +2,7 @@
 
 *Don't Panic: A Survival Guide to Model Context Protocol Versions*
 
-> **"In the beginning, there was 2024-11-05 (The Original Voyager), and it was good but limited. Then came 2025-03-26 (The Persistent Negotiator), which added streaming and batching. Then arrived 2025-06-18 (Dr. Identity McBouncer), who learned proper authentication and ditched the baggage. Now emerges 2025-11-25 (The Task Master), who finally learned that some jobs take time. This is their story."**
+> **"In the beginning, there was 2024-11-05 (The Original Voyager), and it was good but limited. Then came 2025-03-26 (The Persistent Negotiator), which added streaming and batching. Then arrived 2025-06-18 (Dr. Identity McBouncer), who learned proper authentication and ditched the baggage. Then emerged 2025-11-25 (The Task Master), who finally learned that some jobs take time. And now swims in 2026-07-28 (The Goldfish), who forgets you the moment you hang up, and is proud of it. This is their story."**
 
 ## DON'T PANIC
 
@@ -13,6 +13,7 @@ If you're reading this guide, you're probably:
 4. Wondering why ActionMCP doesn't support STDIO
 5. Trying to figure out what `_meta` fields are (spoiler: NOT Facebook Meta)
 6. Lost in OAuth 2.1 specifications and "Confused Deputy Problems"
+7. Wondering why your MCP server suddenly forgot who you are (spoiler: it's a feature, see 2026-07-28)
 
 **Remember:** The answer to the ultimate question of MCP protocol compatibility is not 42, but "it depends on a date in the calendar." Also, this won't charge your phone, but it will let AI say "Oh maybe they speak my language" until it receives a JSON-RPC error and runs away to tell its other siblings to never connect with you.
 
@@ -165,7 +166,7 @@ Born from the wisdom of the Anthropic conference, 2025-06-18 finally learned not
 - Event IDs MUST be globally unique per stream (very particular about uniqueness)
 - Servers MAY respond to DELETE with 405 Method Not Allowed (commitment issues)
 
-**ActionMCP Status:** **THE CURRENT STABLE** - Selective, mature, and appropriately paranoid
+**ActionMCP Status:** **RESPECTFULLY RETIRED** - Taught everyone manners, then handed the keys to The Task Master. Clients asking for it at `initialize` are offered `2025-11-25` instead
 
 ---
 
@@ -224,13 +225,83 @@ Born from the frustration of LLMs timing out on long-running tasks, 2025-11-25 l
 - JSON columns for request params and result payloads
 - Foreign key to sessions for proper cleanup
 
-**ActionMCP Status:** **THE CURRENT FAVORITE** - The future is async, and we're here for it
+**ActionMCP Status:** **THE STATEFUL ONE** - The only stateful version ActionMCP speaks. Sessions, `initialize`, `Mcp-Session-Id`, tasks, the whole committed relationship. Still fully supported, and not going anywhere just because the new kid showed up
+
+---
+
+### **2026-07-28** - "The Goldfish"
+
+**Personality:** The protocol with a three-second memory, and the confidence to call it architecture. Every request is a first date. It introduces itself every single time, and somehow that's healthier
+
+#### **Their Origin Story:**
+For two years every MCP server carried a session around like emotional baggage: a handshake, a session id, a sticky load balancer, and a database table remembering who said what. Then someone tried to run MCP behind a CDN and twenty replicas, and the session asked "which pod am I on?" one too many times. 2026-07-28 dumped the whole lot. No `initialize`. No `Mcp-Session-Id`. Each request carries everything the server needs to know, then it's gone. Like a goldfish, but with JSON Schema.
+
+#### **PhD-Level Features:**
+
+**🐟 Stateless by Design** *(The Clean Slate)*
+- **No handshake:** No `initialize`, no `notifications/initialized`, no session. The first request IS the relationship
+- **Per-request `_meta`:** Every request carries `io.modelcontextprotocol/protocolVersion` and `io.modelcontextprotocol/clientCapabilities` (both required), plus an optional `io.modelcontextprotocol/clientInfo`. It's a name tag you wear to every meeting
+- **`server/discover`:** The one method every server MUST implement. "Hi, what versions do you speak and what can you do?" The server answers, then forgets you asked
+- **`serverInfo` in every result:** The server signs every response in `_meta["io.modelcontextprotocol/serverInfo"]`, because nobody remembers anybody anymore
+
+**🪞 Header Mirroring** *(The Trust Issues)*
+- `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers MUST match the body, so proxies and gateways can route without parsing JSON
+- Disagree with yourself and you get `-32020 HeaderMismatch`, HTTP 400. Lying to the load balancer is now a protocol error
+- Names outside plain ASCII travel as `=?base64?...?=`, because `café` in an HTTP header is how wars start
+
+**🔁 Multi Round-Trip Requests (MRTR)** *(The Callback Nobody Has to Hold)*
+- The server can't push an `elicitation/create` at you mid-call: there's no stream to push on. Instead it answers `resultType: "input_required"` with the questions in `inputRequests` and an opaque `requestState`
+- The client asks the human, then retries the SAME request with `inputResponses` and the `requestState` echoed back
+- `requestState` is the goldfish's notebook: whatever the server needs to remember, it writes down and hands to the client to carry. The spec says treat it as attacker-controlled. We did
+
+**📦 Cacheable Results** *(The Leftovers)*
+- `server/discover`, the lists and `resources/read` carry `ttlMs` and `cacheScope`, so clients know how long the menu is good for
+
+**🚨 New Error Codes** *(The Vocabulary Upgrade)*
+- `-32020` HeaderMismatch, `-32021` MissingRequiredClientCapability (with `data.requiredCapabilities`), `-32022` UnsupportedProtocolVersion (with `data.supported` and `data.requested`)
+- `-32002` is BANISHED. Resource not found is now `-32602`, and the spec says implementations MUST NOT emit `-32002`. Rest in peace, little error code
+
+#### **What They Dumped (The Great Decluttering):**
+- ❌ `ping` - If you need to know whether the server is alive, send it a real request
+- ❌ `logging/setLevel` - No session to remember your log level in
+- ❌ `resources/subscribe` and the standalone GET SSE stream - Commitment, basically
+- ❌ `Last-Event-ID` resumability - Nothing to resume when nothing was started
+- ❌ Tasks in core - Moved to the `io.modelcontextprotocol/tasks` extension. Long jobs still exist, they just got their own apartment
+
+#### **How ActionMCP Dates Both:**
+One endpoint, two relationship styles, decided per request:
+- A request whose `params._meta` carries `io.modelcontextprotocol/protocolVersion` is served **statelessly**, even if it also waves an old session header around (the spec says `_meta` wins)
+- An `initialize` request opens a **stateful** `2025-11-25` session, exactly like before
+- Stateless requests touch no database row: `ActionMCP::Server::StatelessSession` lives for one request and dies with it
+
+#### **What ActionMCP Ships Today:**
+- ✅ `server/discover` listing `2026-07-28` and `2025-11-25`, with the capabilities a stateless request can actually use (no logging, no tasks)
+- ✅ Header mirroring with base64 `Mcp-Name` decoding, the new error codes and the right HTTP status for each (400 for headers, versions and `_meta`; 404 for methods the stateless protocol removed)
+- ✅ `resultType`, `serverInfo` and cache hints on every result (`cache_ttl_ms`, `cache_scope` in `config/mcp.yml`)
+- ✅ **MRTR for `request_input!`**: the exact same tool code asks questions through a task on a stateful session and through `input_required` on a stateless request. Your `PlanTripTool` doesn't know or care which era it's in
+- ✅ **Encrypted `requestState`**: AES-256-GCM via `ActiveSupport::MessageEncryptor`, bound to every identity your Gateway authenticated, the tool name, its canonical arguments and an expiry (`request_state_ttl`, 10 minutes by default). Forge it, replay it for another user, or swap the arguments, and you get `-32602`
+- ✅ Answers are validated against the schema you asked with. Accepting with an empty form is not a seat number
+- ✅ **Consent as the first question**: `requires_consent!` tools ask "Allow the tool to run?" before anything else. Declining is a tool error result, not `-32002` (see: banished)
+- ✅ Tools with `task_support :required` are hidden from stateless sessions, since there's no task to run them in
+
+#### **What ActionMCP Doesn't Ship (Yet):**
+- ❌ The `io.modelcontextprotocol/tasks` extension
+- ❌ Progress and log streaming on stateless POSTs, and `subscriptions/listen`: that's the job of a dedicated edge server, not your Puma workers
+- ❌ MRTR for `prompts/get` and `resources/read` (the spec allows it; `tools/call` goes first)
+
+#### **Technical Specification Details:**
+- Protocol version `2026-07-28` - "The Goldfish"
+- `ActionMCP::STATELESS_VERSIONS` and `ActionMCP::STATEFUL_VERSIONS` name the two eras; `SUPPORTED_VERSIONS` and `LATEST_VERSION` survive as deprecated aliases for the stateful list
+- MCP error codes are registered with `jsonrpc-rails` (`JsonRpcError.register`), so `-32020` is `:header_mismatch`, not a magic number
+- Every retry re-runs `perform` from the top and replays the answers in order, so code before a `request_input!` must be deterministic and safe to repeat. Don't charge the credit card before asking which card
+
+**ActionMCP Status:** **THE STATELESS ONE** - On by default, served from the same endpoint as The Task Master. Scales like a goldfish bowl full of goldfish: add more bowls
 
 ---
 
 ## The Extensions Track: When Core Wasn't Enough
 
-Late 2025, MCP grew an "extensions track" (SEP-2133) for features too big, too opinionated, or too HTML-flavored to bolt onto the core protocol. Extensions are opt-in, negotiated at `initialize` time, and don't break anything that ignores them. First one to ship: MCP Apps. ActionMCP treats it as a first-class citizen because your AI deserves a UI.
+Late 2025, MCP grew an "extensions track" (SEP-2133) for features too big, too opinionated, or too HTML-flavored to bolt onto the core protocol. Extensions are opt-in, negotiated through capabilities (at `initialize` on a stateful session, in every request's `_meta` on a stateless one), and don't break anything that ignores them. First one to ship: MCP Apps. ActionMCP treats it as a first-class citizen because your AI deserves a UI.
 
 ---
 
@@ -324,9 +395,9 @@ Sandboxed iframe with `allow-scripts allow-same-origin`, and that's the entire p
 ## ActionMCP's Relationship Standards
 
 ### **What We Support:**
-- **Latest :** `2025-11-25` (The Task Master) - Full feature support including Tasks
-- **Current Stable:** `2025-06-18` (Dr. Identity McBouncer) - Full feature support, default version
-- **Legacy:** `2025-03-26` (The Persistent Negotiator) - Backward compatible, but deprecated
+- **Stateless:** `2026-07-28` (The Goldfish) - No sessions, MRTR, on by default
+- **Stateful:** `2025-11-25` (The Task Master) - Sessions and Tasks, what `initialize` negotiates
+- **Retired:** `2025-06-18` (Dr. Identity McBouncer) and `2025-03-26` (The Persistent Negotiator) - Clients asking for them are offered `2025-11-25`
 - **Banned Forever:** `2024-11-05` (The Original Voyager) - We have standards
 
 ### **What We'll Never Support:**
@@ -338,6 +409,7 @@ Sandboxed iframe with `allow-scripts allow-same-origin`, and that's the entire p
 - Network-based deployments only (we're grown-ups)
 - Production reliability over experimental features
 - Async-first with Tasks for long-running operations (2025-11-25)
+- Stateless when you want to scale out, stateful when you want a relationship (2026-07-28 and 2025-11-25, same endpoint)
 - ActiveJob integration for background execution
 - State machines for robust task lifecycle management
 
@@ -345,8 +417,33 @@ Sandboxed iframe with `allow-scripts allow-same-origin`, and that's the entire p
 
 ## Feature Comparison Matrix
 
-| Feature | 2025-03-26 | 2025-06-18 | 2025-11-25 | Notes |
-|---------|------------|------------|-------------------|-------|
+| Feature | 2025-03-26 | 2025-06-18 | 2025-11-25 | 2026-07-28 | Notes |
+|---------|------------|------------|------------|------------|-------|
+| **Protocol Version** | `2025-03-26` | `2025-06-18` | `2025-11-25` | `2026-07-28` | Stateful ones negotiate at `initialize`; stateless declares it per request |
+| **Sessions** | ✅ | ✅ | ✅ | ❌ | The Goldfish doesn't do sessions |
+| **`initialize` Handshake** | ✅ | ✅ | ✅ | ❌ | Replaced by `server/discover` and per-request `_meta` |
+| **`server/discover`** | ❌ | ❌ | ❌ | ✅ | MUST implement |
+| **Header Mirroring** | ❌ | ❌ | ❌ | ✅ | `Mcp-Method`, `Mcp-Name` must match the body |
+| **MRTR (`input_required`)** | ❌ | ❌ | ❌ | ✅ | Questions travel in the result, not a stream |
+| **Tasks** | ❌ | ❌ | ✅ | 🧩 | Core in 2025-11-25, an extension in 2026-07-28 (not shipped yet) |
+| **Task State Machine** | ❌ | ❌ | ✅ | 🧩 | working → input_required → completed/failed/cancelled |
+| **Task Notifications** | ❌ | ❌ | ✅ | 🧩 | `notifications/tasks/status` |
+| **Tool taskSupport** | ❌ | ❌ | ✅ | ❌ | `required` tools are hidden from stateless requests |
+| **JSON-RPC Batching** | ✅ | ❌ | ❌ | ❌ | 2025-06-18 learned to say no |
+| **OAuth 2.1** | ⚠️ Basic | ✅ Full | ✅ Full | ✅ Full | Progressive improvement |
+| **Elicitation** | ❌ | ✅ | ✅ | ✅ | Via MRTR when stateless |
+| **_meta Fields** | ❌ | ✅ | ✅ | ✅ | Not Facebook, we promise. Mandatory in 2026-07-28 |
+| **Structured Output** | ❌ | ✅ | ✅ | ✅ | `output_schema` & `structuredContent` |
+| **Resource Links** | ❌ | ✅ | ✅ | ✅ | Proper citations |
+| **Cache Hints** | ❌ | ❌ | ❌ | ✅ | `ttlMs`, `cacheScope` |
+| **`ping` / `logging/setLevel`** | ✅ | ✅ | ✅ | ❌ | Removed |
+| **Resource Subscriptions** | ✅ | ✅ | ✅ | ❌ | `subscriptions/listen` replaces them (not shipped yet) |
+| **Session Resumability** | ✅ | ✅ | ✅ | ❌ | Nothing to resume |
+| **StreamableHTTP** | ✅ | ✅ | ✅ | ✅ | Standard transport |
+| **Audio Content** | ✅ | ✅ | ✅ | ✅ | 2025-03-26's contribution |
+| **ActionMCP** | Retired | Retired | ✅ Stateful | ✅ Stateless | One endpoint serves both |
+
+---------|------------|------------|-------------------|-------|
 | **Protocol Version** | `2025-03-26` | `2025-06-18` | `2025-11-25` | Newer can negotiate down |
 | **Tasks** | ❌ | ❌ | ✅ | The big one - async tool execution |
 | **Task State Machine** | ❌ | ❌ | ✅ | working → input_required → completed/failed/cancelled |
@@ -366,6 +463,14 @@ Sandboxed iframe with `allow-scripts allow-same-origin`, and that's the entire p
 
 ## Migration Guide
 
+### **From 2025-11-25 (stateful) to 2026-07-28 (stateless):**
+1. **Do nothing** - Stateless support is on by default. Clients that speak 2026-07-28 get it, clients that `initialize` keep their sessions
+2. **Keep `request_input!` deterministic** - Each stateless retry re-runs `perform` from the top; side effects belong after the last question
+3. **Tune the knobs** - `cache_ttl_ms` and `cache_scope` in `config/mcp.yml`, `request_state_ttl` on `ActionMCP.configuration`
+4. **Rename constants** - `SUPPORTED_VERSIONS` → `STATEFUL_VERSIONS`, `LATEST_VERSION` → `DEFAULT_PROTOCOL_VERSION`; the old names warn but still work
+5. **Mind your Gateway** - `requestState` is bound to every identity your Gateway authenticates; identities with a stable form (a record, an id, a string) keep retries working
+6. **Upgrade `jsonrpc-rails`** - `>= 0.7.0`, for registered error codes
+
 ### **From 2025-06-18 to 2025-11-25:**
 1. **Run migrations** - `bundle exec rails db:migrate` for the tasks table
 2. **Configure Tasks capability** - Enable in `config/mcp.yml` if desired
@@ -380,17 +485,14 @@ Sandboxed iframe with `allow-scripts allow-same-origin`, and that's the entire p
 4. **Use _meta fields** - For extensibility (not Facebook)
 5. **Implement structured output** - If you like organization
 
-### **Staying on 2025-06-18:**
-- ActionMCP will negotiate down gracefully
-- Synchronous tool calls continue working as before
-- No Tasks feature available
-- Still fully supported as the current stable version
+### **Staying on 2025-11-25:**
+- Fully supported, and not deprecated
+- Sessions, Tasks, server-initiated elicitation, everything you had
+- Pick it when you want long-running tasks today
 
-### **Staying on 2025-03-26:**
-- ActionMCP will negotiate down gracefully
-- You'll miss out on the cool new features
-- But backward compatibility is maintained
-- Consider upgrading - this version is deprecated
+### **Staying on 2025-06-18 or 2025-03-26:**
+- You can't, here. `initialize` answers with `2025-11-25`, and the client decides whether it can live with that
+- Upgrade the client. The Goldfish is waiting
 
 ---
 
@@ -402,7 +504,8 @@ Sandboxed iframe with `allow-scripts allow-same-origin`, and that's the entire p
 - **2025-11-25:** Same auth, now with task-level access control
 
 ### **Session Management:**
-- **All Versions:** Support resumable sessions
+- **Stateful versions:** Support resumable sessions
+- **2026-07-28:** No sessions. `StatelessSession` lives for one request
 - **2025-06-18:** Enhanced with protocol discovery
 - **2025-11-25:** Tasks persist across session reconnections
 - **ActionMCP:** Uses ActiveRecord or volatile storage
@@ -417,8 +520,15 @@ Sandboxed iframe with `allow-scripts allow-same-origin`, and that's the entire p
 
 ### **Transport Layer:**
 - **HTTP/HTTPS Only:** No STDIO, ever
-- **Session Resumability:** Last-Event-ID support
-- **Task Polling:** `tasks/get` for checking task status
+- **Session Resumability:** Last-Event-ID support (stateful)
+- **Task Polling:** `tasks/get` for checking task status (stateful)
+- **Per-request routing:** `_meta` protocol version selects stateless service, `initialize` selects stateful
+
+### **Multi Round-Trip Requests (2026-07-28):**
+- **Questions:** `request_input!` pauses the call and returns `input_required` with an `elicitation/create` request
+- **State:** answers so far sealed into `requestState` (AES-256-GCM, bound to caller, tool, arguments, consent and expiry)
+- **Retries:** `inputResponses` plus `requestState`; answers without a valid `requestState` are ignored
+- **Consent:** asked as the first question for `requires_consent!` tools
 
 ### **Content Types Supported:**
 - Text content (obviously)
@@ -437,6 +547,8 @@ Sandboxed iframe with `allow-scripts allow-same-origin`, and that's the entire p
 **Remember:** Always know where your towel is, always carry a copy of this guide, and never trust a protocol that supports STDIO in production.
 
 *"The ships hung in the sky in much the same way that MCP 2024 didn't hang around in ActionMCP."* - Douglas Adams (probably)
+
+*"So long, and thanks for all the fish. The 2026-07-28 one already forgot you were here."* - Also Douglas Adams (definitely not)
 
 ---
 

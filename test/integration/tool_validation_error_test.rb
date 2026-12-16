@@ -25,7 +25,8 @@ class ToolValidationErrorTest < ActionDispatch::IntegrationTest
     assert error_content.any? { |c| c["type"] == "text" }, "Should have text content"
 
     error_text = error_content.find { |c| c["type"] == "text" }["text"]
-    assert error_text == "Validation failed: 'staging' is not supported", "Error must be indicative of validation failure, got: '#{error_text.inspect}'"
+    assert error_text == "Validation failed: 'staging' is not supported",
+           "Error must be indicative of validation failure, got: '#{error_text.inspect}'"
   end
 
   test "undeclared param on a strict tool returns a tool execution error naming the key" do
@@ -64,7 +65,7 @@ class ToolValidationErrorTest < ActionDispatch::IntegrationTest
     @request_id = (@request_id || 0) + 1
     mcp_post("tools/call", { name: name, arguments: arguments },
              id: @request_id, path: action_mcp_path, session_id: @session_id,
-             protocol_version: ActionMCP::LATEST_VERSION)
+             protocol_version: ActionMCP::DEFAULT_PROTOCOL_VERSION)
     assert_response :success
     JSON.parse(response.body)
   end

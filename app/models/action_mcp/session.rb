@@ -66,7 +66,7 @@ module ActionMCP
     before_create :set_server_info, if: -> { role == "server" }
     before_create :set_server_capabilities, if: -> { role == "server" }
 
-    validates :protocol_version, inclusion: { in: ActionMCP::SUPPORTED_VERSIONS }, allow_nil: true
+    validates :protocol_version, inclusion: { in: ActionMCP::STATEFUL_VERSIONS }, allow_nil: true
 
     def close!
       if messages_count.zero?
@@ -132,6 +132,8 @@ module ActionMCP
         request.data.dig("params", "task").is_a?(Hash)
       end
     end
+
+    def stateless? = false
 
     def set_protocol_version(version)
       update(protocol_version: version)

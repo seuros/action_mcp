@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "monitor"
+require "active_support/core_ext/numeric/time"
 require_relative "gateway"
 require_relative "custom_methods"
 
@@ -47,6 +48,11 @@ module ActionMCP
                   :tasks_list_enabled,
                   :tasks_cancel_enabled,
                   :tasks_result_poll_interval,
+                  # --- Stateless results cache hint (MCP 2026-07-28) ---
+                  :cache_ttl_ms,
+                  :cache_scope,
+                  # How long a stateless requestState stays valid
+                  :request_state_ttl,
                   # --- MCP Apps Extension Options ---
                   :mcp_apps_enabled,
                   :mcp_apps_views_path,
@@ -76,6 +82,11 @@ module ActionMCP
       @tasks_list_enabled = true
       @tasks_cancel_enabled = true
       @tasks_result_poll_interval = 0.25
+
+      # Stateless lists and reads are stale at once and private unless configured
+      @cache_ttl_ms = 0
+      @cache_scope = "private"
+      @request_state_ttl = 10.minutes
 
       # MCP Apps extension defaults to explicit opt-in.
       @mcp_apps_enabled = false
@@ -214,7 +225,8 @@ module ActionMCP
 
         # Extract authentication configuration if present
         # Handle both symbol and string keys
-        @authentication_methods = Array(app_config[:authentication] || app_config["authentication"]) if app_config[:authentication] || app_config["authentication"]
+        authentication = app_config[:authentication] || app_config["authentication"]
+        @authentication_methods = Array(authentication) if authentication
 
         # Extract other top-level configuration settings
         extract_top_level_settings(app_config)
@@ -341,6 +353,7 @@ module ActionMCP
       @logging_enabled = options[:logging_enabled] unless options[:logging_enabled].nil?
       @logging_level = options[:logging_level] unless options[:logging_level].nil?
       @resources_subscribe = options[:resources_subscribe] unless options[:resources_subscribe].nil?
+
       @mcp_apps_enabled = boolean_config_value(options[:mcp_apps_enabled]) unless options[:mcp_apps_enabled].nil?
     end
 
@@ -476,6 +489,9 @@ module ActionMCP
       if config.key?("tasks_result_poll_interval")
         self.tasks_result_poll_interval = config["tasks_result_poll_interval"]
       end
+
+      @cache_ttl_ms = Integer(config["cache_ttl_ms"]) if config.key?("cache_ttl_ms")
+      @cache_scope = config["cache_scope"].to_s if config.key?("cache_scope")
 
       @mcp_apps_enabled = boolean_config_value(config["mcp_apps_enabled"]) if config.key?("mcp_apps_enabled")
       @mcp_apps_views_path = config["mcp_apps_views_path"].to_s if config.key?("mcp_apps_views_path")

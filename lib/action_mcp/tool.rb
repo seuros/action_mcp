@@ -509,9 +509,9 @@ module ActionMCP
       annotations = annotations_for_protocol(protocol_version)
       result[:annotations] = annotations if annotations.any?
 
-      # Add execution metadata (MCP 2025-11-25)
+      # Add execution metadata (MCP 2025-11-25); stateless tasks live in an extension
       # Only include if not default (forbidden) to minimize payload
-      if _task_support && _task_support != :forbidden
+      if _task_support && _task_support != :forbidden && !ActionMCP::STATELESS_VERSIONS.include?(protocol_version)
         result[:execution] = execution_metadata
       end
 
@@ -572,6 +572,9 @@ module ActionMCP
 
     # The input request that paused the last #call, or nil when it ran to the end
     attr_reader :pending_input
+
+    # Answers a stateless retry carries back, replayed into request_input! in order
+    attr_writer :replayed_inputs
 
     # Public entry point for executing the tool
     # Returns an array of Content objects collected from render calls
@@ -654,25 +657,39 @@ module ActionMCP
     end
 
     # Ask the client for input through a form-mode elicitation, pausing the task
-    # until it answers. Each resumed run replays earlier answers in call order,
-    # so the code before a request_input! call must be deterministic.
+    # (or, on a stateless request, the request) until it answers. Each resumed run
+    # starts perform over and replays earlier answers in call order, so the code
+    # before a request_input! call must be deterministic and safe to repeat.
+    # An accepted answer whose content does not match requested_schema ends the call as a tool error.
     # @param prompt [String] Message shown to the user
     # @param requested_schema [Hash] Flat JSON Schema for the expected input
     # @param context [Hash] Extra data stored with the pending request
     # @return [ActiveSupport::HashWithIndifferentAccess] The answer: action ("accept", "decline", "cancel") and content
     def request_input!(prompt:, requested_schema:, context: {})
-      unless @_task
-        report_error("request_input! requires task-augmented execution")
+      answers = @_task ? @_task.input_responses : @replayed_inputs
+      unless answers
+        report_error("request_input! requires a task or a stateless request")
         throw :halt_execution
       end
 
-      answer = @_task.input_responses[@_input_index]
+      answer = answers[@_input_index]
       @_input_index += 1
-      return answer if answer
+      return checked_answer(answer, requested_schema) if answer
 
       @pending_input = { prompt: prompt, requested_schema: requested_schema, context: context }
       throw :halt_execution
     end
+
+    def checked_answer(answer, requested_schema)
+      return answer unless answer[:action] == "accept"
+
+      content = answer[:content].to_h.deep_stringify_keys
+      return answer if JSONSchemer.schema(requested_schema.deep_stringify_keys).valid?(content)
+
+      report_error("The answer does not match the requested schema")
+      throw :halt_execution
+    end
+    private :checked_answer
 
     # Report progress for long-running tool operations
     # Only available when tool is running in task-augmented mode
