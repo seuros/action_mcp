@@ -27,7 +27,8 @@ module MCPRequestHelper
     mcp_post(method, params, id: nil, **options)
   end
 
-  def mcp_initialize_params(protocol_version: ActionMCP::LATEST_VERSION, client_name: "test", client_version: "1.0")
+  def mcp_initialize_params(protocol_version: ActionMCP::DEFAULT_PROTOCOL_VERSION, client_name: "test",
+                            client_version: "1.0")
     {
       protocolVersion: protocol_version,
       capabilities: {},
@@ -44,6 +45,25 @@ module MCPRequestHelper
 
     mcp_notify("notifications/initialized", path: path, session_id: session_id) if complete
     session_id
+  end
+
+  STATELESS_VERSION = ActionMCP::STATELESS_VERSIONS.first
+
+  # _meta every stateless request carries
+  def stateless_meta(version: STATELESS_VERSION, capabilities: {}, **extra)
+    { "io.modelcontextprotocol/protocolVersion" => version,
+      "io.modelcontextprotocol/clientCapabilities" => capabilities,
+      "io.modelcontextprotocol/clientInfo" => { name: "test", version: "1.0" } }.merge(extra).compact
+  end
+
+  # Posts a stateless request with the headers a conforming client mirrors from the body.
+  def stateless_post(method, params = {}, id: SecureRandom.hex(4), meta: stateless_meta, headers: {})
+    params = params.merge(_meta: meta) if meta
+    name = params[:name] || params[:uri]
+    mirrored = { "MCP-Protocol-Version" => meta&.dig("io.modelcontextprotocol/protocolVersion"),
+                 "Mcp-Method" => method, "Mcp-Name" => name }.compact
+    mcp_send({ jsonrpc: "2.0", id: id, method: method, params: params },
+             headers: mirrored.merge(headers).compact)
   end
 end
 

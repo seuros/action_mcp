@@ -11,6 +11,7 @@ module ActionMCP
     include Engine.routes.url_helpers
     include JSONRPC_Rails::ControllerHelpers
     include ActionController::Instrumentation
+    include StatelessProtocol
 
     # Origin validation is enforced by ActionMCP::Middleware::OriginValidation
     # (see engine.rb) so invalid requests are rejected before routing.
@@ -65,6 +66,8 @@ module ActionMCP
       end
 
       payload = jsonrpc_params
+      return serve_stateless(payload) if stateless_request?(payload)
+
       is_initialize_request = initialize_request?(payload)
       session_id = extract_session_id
 
@@ -86,12 +89,16 @@ module ActionMCP
                       return render_not_found("Session has been terminated.", request_id(payload))
                     end
 
-                    return render_bad_request("Initialize requests must not include an Mcp-Session-Id header.", request_id(payload))
+                    return render_bad_request("Initialize requests must not include an Mcp-Session-Id header.",
+                                              request_id(payload))
                   end
 
                   create_session
       else
-                  return render_bad_request("Mcp-Session-Id header is required for this request.", request_id(payload)) unless session_id
+                  unless session_id
+                    return render_bad_request("Mcp-Session-Id header is required for this request.",
+                                              request_id(payload))
+                  end
 
                   existing_session = load_session(session_id)
                   return render_not_found("Session not found.", request_id(payload)) unless existing_session
@@ -164,22 +171,25 @@ module ActionMCP
     # Returns true if valid, renders error and returns false if invalid
     def validate_protocol_version_header(session)
       header_version = request.headers["MCP-Protocol-Version"] || request.headers["mcp-protocol-version"]
-      return true if header_version.nil? && session.protocol_version == ActionMCP::LATEST_VERSION
+      return true if header_version.nil? && session.protocol_version == ActionMCP::DEFAULT_PROTOCOL_VERSION
 
       header_version = header_version.last if header_version.is_a?(Array)
 
       # Check if the header version is supported
-      unless ActionMCP::SUPPORTED_VERSIONS.include?(header_version)
-        supported_versions = ActionMCP::SUPPORTED_VERSIONS.join(", ")
-        ActionMCP.logger.warn "Unsupported MCP-Protocol-Version: #{header_version}. Supported versions: #{supported_versions}"
-        render_protocol_version_error("Unsupported MCP-Protocol-Version: #{header_version}. Supported versions: #{supported_versions}")
+      unless ActionMCP::STATEFUL_VERSIONS.include?(header_version)
+        supported_versions = ActionMCP::STATEFUL_VERSIONS.join(", ")
+        message = "Unsupported MCP-Protocol-Version: #{header_version}. Supported versions: #{supported_versions}"
+        ActionMCP.logger.warn message
+        render_protocol_version_error(message)
         return false
       end
 
       negotiated_version = session.protocol_version
       if header_version != negotiated_version
-        ActionMCP.logger.warn "MCP-Protocol-Version mismatch: header=#{header_version}, negotiated=#{negotiated_version}"
-        render_protocol_version_error("MCP-Protocol-Version header (#{header_version}) does not match negotiated version (#{negotiated_version})")
+        ActionMCP.logger.warn "MCP-Protocol-Version mismatch: header=#{header_version}, " \
+                              "negotiated=#{negotiated_version}"
+        render_protocol_version_error("MCP-Protocol-Version header (#{header_version}) does not match " \
+                                      "negotiated version (#{negotiated_version})")
         return false
       end
 
@@ -206,7 +216,8 @@ module ActionMCP
 
     # Checks if the Accept headers for POST are valid.
     def post_accept_headers_valid?
-      accepted_media_types = Rack::Utils.q_values(request.get_header("HTTP_ACCEPT")).filter_map do |media_range, quality|
+      accept = request.get_header("HTTP_ACCEPT")
+      accepted_media_types = Rack::Utils.q_values(accept).filter_map do |media_range, quality|
         Rack::MediaType.type(media_range)&.downcase if quality.positive?
       end
 

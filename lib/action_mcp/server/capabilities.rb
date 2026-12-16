@@ -24,10 +24,10 @@ module ActionMCP
           return send_jsonrpc_error(request_id, :invalid_params, "Missing or invalid 'capabilities'")
         end
 
-        negotiated_version = if ActionMCP::SUPPORTED_VERSIONS.include?(client_protocol_version)
+        negotiated_version = if ActionMCP::STATEFUL_VERSIONS.include?(client_protocol_version)
                                client_protocol_version
         else
-                               ActionMCP::LATEST_VERSION
+                               ActionMCP::DEFAULT_PROTOCOL_VERSION
         end
 
         session.store_client_info(client_info)

@@ -36,11 +36,26 @@ module ActionMCP
   # The tool is left out of tools/list and answers tools/call as unavailable.
   class SchemaResolutionError < StandardError; end
 
-  # Protocol version constants
-  SUPPORTED_VERSIONS = [ "2025-11-25" ].freeze
+  # Stateful versions open a session with initialize and carry Mcp-Session-Id
+  STATEFUL_VERSIONS = [ "2025-11-25" ].freeze
+  # Stateless versions carry version, identity and capabilities in each request's _meta
+  STATELESS_VERSIONS = [ "2026-07-28" ].freeze
 
-  LATEST_VERSION = SUPPORTED_VERSIONS.first.freeze
-  DEFAULT_PROTOCOL_VERSION = LATEST_VERSION
+  # Every version this endpoint serves, as server/discover and version errors list them
+  SERVED_VERSIONS = (STATELESS_VERSIONS + STATEFUL_VERSIONS).freeze
+
+  # The version initialize negotiates
+  DEFAULT_PROTOCOL_VERSION = STATEFUL_VERSIONS.first
+
+  SUPPORTED_VERSIONS = STATEFUL_VERSIONS
+  LATEST_VERSION = DEFAULT_PROTOCOL_VERSION
+  deprecate_constant :SUPPORTED_VERSIONS, :LATEST_VERSION
+
+  # Error codes MCP defines in the JSON-RPC server range (2026-07-28)
+  JSON_RPC::JsonRpcError.register(:header_mismatch, code: -32_020, message: "Header mismatch")
+  JSON_RPC::JsonRpcError.register(:missing_required_client_capability, code: -32_021,
+                                                                      message: "Missing required client capability")
+  JSON_RPC::JsonRpcError.register(:unsupported_protocol_version, code: -32_022, message: "Unsupported protocol version")
 
   MIME_TYPE_APP_HTML = Apps::MIME_TYPE # MCP Apps UI resources (ext-apps, stable 2026-01-26)
   class << self

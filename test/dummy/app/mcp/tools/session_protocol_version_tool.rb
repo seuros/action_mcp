@@ -13,7 +13,7 @@ class SessionProtocolVersionTool < ApplicationMCPTool
       protocol_version: protocol_version,
       codename: "The Task Master",
       session_id: session.id,
-      supported_versions: ActionMCP::SUPPORTED_VERSIONS
+      supported_versions: ActionMCP::STATEFUL_VERSIONS
     }
 
     render(text: JSON.pretty_generate(response))

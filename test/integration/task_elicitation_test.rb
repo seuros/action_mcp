@@ -88,7 +88,7 @@ class TaskElicitationTest < ActionDispatch::IntegrationTest
 
     result = response.parsed_body["result"]
     assert result["isError"]
-    assert_equal "request_input! requires task-augmented execution", result.dig("content", 0, "text")
+    assert_equal "request_input! requires a task or a stateless request", result.dig("content", 0, "text")
   end
 
   private
