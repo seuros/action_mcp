@@ -13,7 +13,11 @@ module ActionMCP
     # as a synchronous call. Values ActiveJob cannot serialize stay behind.
     CARRIED_CURRENT_ATTRIBUTES = %i[user session_data].freeze
 
-    attr_reader :current_attributes
+    TRANSIENT_ERRORS = [ ActiveRecord::Deadlocked, ActiveRecord::ConnectionNotEstablished,
+                         ActiveRecord::LockWaitTimeout ].freeze
+    TRANSIENT_ATTEMPTS = 3
+
+    attr_reader :current_attributes, :transient_retries
 
     before_enqueue { @current_attributes ||= self.class.capture_current }
     around_perform { |job, block| ActionMCP::Current.set(job.current_attributes.to_h) { block.call } }
@@ -22,15 +26,13 @@ module ActionMCP
     # terminal state, then re-raises so the job fails visibly in the queue
     # backend. A manual retry of such a job finds the task terminal and stops.
     rescue_from StandardError do |error|
-      self.class.fail_task_for(self, error)
-      raise error
-    end
-
-    # Declared last, so checked first: transient infrastructure errors retry.
-    retry_on ActiveRecord::Deadlocked, ActiveRecord::ConnectionNotEstablished, ActiveRecord::LockWaitTimeout,
-             wait: :polynomially_longer, attempts: 3 do |job, error|
-      fail_task_for(job, error)
-      raise error
+      if transient?(error) && transient_retries.to_i + 1 < TRANSIENT_ATTEMPTS
+        @transient_retries = transient_retries.to_i + 1
+        retry_job(wait: (transient_retries**4) + 2)
+      else
+        self.class.fail_task_for(self, error)
+        raise error
+      end
     end
 
     def self.capture_current
@@ -47,12 +49,14 @@ module ActionMCP
     end
 
     def serialize
-      super.merge("action_mcp_current" => ActiveJob::Arguments.serialize([ current_attributes.to_h ]))
+      super.merge("action_mcp_current" => ActiveJob::Arguments.serialize([ current_attributes.to_h ]),
+                  "action_mcp_transient_retries" => transient_retries.to_i)
     end
 
     def deserialize(job_data)
       super
       @current_attributes = ActiveJob::Arguments.deserialize(job_data.fetch("action_mcp_current", [ {} ])).first
+      @transient_retries = job_data.fetch("action_mcp_transient_retries", 0)
     end
 
     # @param task_id [String] Task ID
@@ -78,6 +82,8 @@ module ActionMCP
     end
 
     private
+
+    def transient?(error) = TRANSIENT_ERRORS.any? { error.is_a?(it) }
 
     def load_task(task_id)
       task = Session::Task.find_by(id: task_id)

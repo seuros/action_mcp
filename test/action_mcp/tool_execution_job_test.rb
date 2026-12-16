@@ -147,6 +147,30 @@ module ActionMCP
       assert_equal "completed", task.reload.status
     end
 
+    test "a deadlock that persists fails the task after three attempts, whatever the backend counts" do
+      task = dispatch_task("status")
+      enqueue(task, "status")
+      attempts = 0
+
+      DevReloader.stub(:wrap, -> { attempts += 1; raise ActiveRecord::Deadlocked, "deadlock" }) do
+        2.times { perform_enqueued_jobs }
+        assert_raises(ActiveRecord::Deadlocked) { perform_enqueued_jobs }
+      end
+
+      assert_equal ToolExecutionJob::TRANSIENT_ATTEMPTS, attempts
+      assert_no_enqueued_jobs
+      assert_equal "failed", task.reload.status
+      assert_equal "Job failed: deadlock", task.status_message
+    end
+
+    test "the transient retry count travels with the job, not ActiveJob's executions" do
+      job = ToolExecutionJob.new("task", "tool", {}, {})
+      job.instance_variable_set(:@transient_retries, 2)
+      data = job.serialize.merge("executions" => 0)
+
+      assert_equal 2, ToolExecutionJob.new.tap { it.deserialize(data) }.transient_retries
+    end
+
     test "re-running a job for a failed task leaves it alone" do
       task = dispatch_task("status")
       task.mark_failed!
