@@ -5,6 +5,7 @@ class PlanTripTool < ApplicationMCPTool
   description "Plans a trip, asking the user for the destination and party size"
 
   task_support :optional
+  asks_for_input!
 
   def perform
     destination = request_input!(

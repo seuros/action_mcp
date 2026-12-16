@@ -5,6 +5,7 @@ class BookFlightTool < ApplicationMCPTool
   description "Books a flight after the user consents, asking for the seat"
 
   requires_consent!
+  asks_for_input!
 
   def perform
     seat = request_input!(
