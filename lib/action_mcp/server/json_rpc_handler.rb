@@ -95,9 +95,26 @@ module ActionMCP
         nil
       end
 
+      # Client responses answer server-issued requests; an elicitation answer
+      # resumes the task waiting on it.
       def handle_response(response)
         Rails.logger.debug("Received response: #{response.inspect}")
+        task = task_awaiting_response(response.id)
+        return unless task
+
+        if response.error
+          task.reject_input!(response.id, response.error)
+        else
+          task.receive_input!(response.id, response.result)
+        end
         nil
+      end
+
+      def task_awaiting_response(request_id)
+        session = transport.session
+        return unless request_id && session.respond_to?(:tasks)
+
+        session.tasks.with_status(:input_required).find { it.pending_input_request_id == request_id.to_s }
       end
 
       def process_completion_complete(id, params)
@@ -107,7 +124,9 @@ module ActionMCP
       def process_notifications(rpc_method, params)
         case rpc_method
         when Methods::NOTIFICATIONS_INITIALIZED
-          raise JSON_RPC::JsonRpcError.new(:invalid_request, message: "Session is not awaiting initialization") unless transport.initialize!
+          unless transport.initialize!
+            raise JSON_RPC::JsonRpcError.new(:invalid_request, message: "Session is not awaiting initialization")
+          end
         when Methods::NOTIFICATIONS_ROOTS_LIST_CHANGED
           transport.refresh_roots_list
         else

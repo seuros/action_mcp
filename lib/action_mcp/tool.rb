@@ -570,17 +570,22 @@ module ActionMCP
       @_additional_params || {}
     end
 
+    # The input request that paused the last #call, or nil when it ran to the end
+    attr_reader :pending_input
+
     # Public entry point for executing the tool
     # Returns an array of Content objects collected from render calls
     def call
       @response = ToolResponse.new
+      @pending_input = nil
+      @_input_index = 0
       performed = false            # ← track execution
 
       if valid?
         begin
           run_callbacks :perform do
             performed = true       # ← set if we reach the block
-            perform
+            catch(:halt_execution) { perform }
           end
         rescue StandardError => e
           Rails.error.report(e, handled: true, severity: :error)
@@ -595,6 +600,9 @@ module ActionMCP
       else
         @response.report_tool_error("Invalid input: #{errors.full_messages.join(', ')}")
       end
+
+      # A paused run has no result yet; the task resumes it once input arrives.
+      return @response if @pending_input
 
       # If callbacks halted execution (`performed` still false) and
       # nothing else marked an error, surface it as a tool execution error.
@@ -645,13 +653,25 @@ module ActionMCP
       raise NotImplementedError, "Subclasses must implement the perform method"
     end
 
-    # Request user/client input and pause execution
-    # @param prompt [String] The prompt/question for the user
-    # @param context [Hash] Additional context about the input request
-    # @return [void]
-    def request_input!(prompt:, context: {})
-      @_input_required = { prompt: prompt, context: context }
-      throw :halt_execution # Use throw to exit perform block
+    # Ask the client for input through a form-mode elicitation, pausing the task
+    # until it answers. Each resumed run replays earlier answers in call order,
+    # so the code before a request_input! call must be deterministic.
+    # @param prompt [String] Message shown to the user
+    # @param requested_schema [Hash] Flat JSON Schema for the expected input
+    # @param context [Hash] Extra data stored with the pending request
+    # @return [ActiveSupport::HashWithIndifferentAccess] The answer: action ("accept", "decline", "cancel") and content
+    def request_input!(prompt:, requested_schema:, context: {})
+      unless @_task
+        report_error("request_input! requires task-augmented execution")
+        throw :halt_execution
+      end
+
+      answer = @_task.input_responses[@_input_index]
+      @_input_index += 1
+      return answer if answer
+
+      @pending_input = { prompt: prompt, requested_schema: requested_schema, context: context }
+      throw :halt_execution
     end
 
     # Report progress for long-running tool operations

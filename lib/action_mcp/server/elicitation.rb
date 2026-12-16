@@ -17,7 +17,8 @@ module ActionMCP
       # @param message [String] Human-readable message explaining why input is needed
       # @param requested_schema [Hash] JSON Schema for the expected response (primitive types only)
       # @param _meta [Hash] Optional metadata (e.g. related task)
-      def send_elicitation_create(message:, requested_schema:, _meta: {}, task: nil)
+      # @param id [String] JSON-RPC id, for callers that match the client's response
+      def send_elicitation_create(message:, requested_schema:, _meta: {}, task: nil, id: SecureRandom.uuid_v7)
         require_client_elicitation_support!(:form)
         require_client_elicitation_task_support! if task
 
@@ -29,7 +30,7 @@ module ActionMCP
         )
         request.assert_valid!
 
-        send_jsonrpc_request("elicitation/create", params: request.to_params)
+        send_jsonrpc_request("elicitation/create", params: request.to_params, id: id)
       end
 
       # Send a URL mode elicitation request to the client.
