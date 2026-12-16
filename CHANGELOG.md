@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.300.0](https://github.com/seuros/action_mcp/compare/action_mcp/v0.205.0...action_mcp/v0.300.0) (2026-12-16)
+
+
+### Features
+
+* ActionMCP::Server::StatelessRequest and Tool.asks_for_input! ([#280](https://github.com/seuros/action_mcp/issues/280)) ([51a8726](https://github.com/seuros/action_mcp/commit/51a8726be435986e85a7a06a1d1ea8fae01f7b96))
+* serve stateless MCP (2026-07-28) beside stateful sessions ([#279](https://github.com/seuros/action_mcp/issues/279)) ([e2d26d7](https://github.com/seuros/action_mcp/commit/e2d26d708e467a8c32b069dd7409045082cba433))
+
+
+### Bug Fixes
+
+* count ToolExecutionJob transient retries on the job, not ActiveJob executions ([#276](https://github.com/seuros/action_mcp/issues/276)) ([eaba39d](https://github.com/seuros/action_mcp/commit/eaba39d75f8a6bb8c7b2269a9d7ea72ec966214f))
+* resume task-mode tools with the client's elicitation answer ([#278](https://github.com/seuros/action_mcp/issues/278)) ([1129e37](https://github.com/seuros/action_mcp/commit/1129e37e5d27cccaca94d1596a0b67e667534a1c)), refs [#269](https://github.com/seuros/action_mcp/issues/269)
+
 ## [0.205.0](https://github.com/seuros/action_mcp/compare/action_mcp/v0.204.1...action_mcp/v0.205.0) (2026-12-08)
 
 
