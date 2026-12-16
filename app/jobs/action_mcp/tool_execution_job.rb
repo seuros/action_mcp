@@ -77,7 +77,11 @@ module ActionMCP
 
       step :execute_tool do
         result = execute_with_reloader(@tool, @session)
-        update_task_result(@task, result)
+        if @tool.pending_input
+          await_input(@task, @session, @tool.pending_input)
+        else
+          update_task_result(@task, result)
+        end
       end
     end
 
@@ -161,6 +165,20 @@ module ActionMCP
 
     def execute_with_reloader(tool, _session)
       DevReloader.wrap { tool.call }
+    end
+
+    # The task enters input_required before the elicitation goes out, so an
+    # immediate client answer always finds it waiting.
+    def await_input(task, session, input)
+      request_id = SecureRandom.uuid_v7
+      return unless task.await_input!(prompt: input[:prompt], context: input[:context], request_id: request_id)
+
+      Server::TransportHandler.new(session).send_elicitation_create(
+        message: input[:prompt],
+        requested_schema: input[:requested_schema],
+        _meta: task.related_task_meta,
+        id: request_id
+      )
     end
 
     def update_task_result(task, result)

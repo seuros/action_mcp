@@ -238,16 +238,26 @@ module ActionMCP
       # @param step_name [Symbol] Name of the step
       # @param cursor [Integer, String] Optional cursor for resuming iteration
       # @param data [Hash] Additional step data to persist
-      def record_step!(step_name, cursor: nil, data: {})
-        update!(
-          continuation_state: {
-            step: step_name,
-            cursor: cursor,
-            data: data,
-            timestamp: Time.current.iso8601
-          },
-          last_step_at: Time.current
-        )
+      # @param inputs [Array<Hash>] Client answers collected so far; carried across steps
+      def record_step!(step_name, cursor: nil, data: {}, inputs: input_responses)
+        state = { step: step_name, cursor: cursor, data: data, timestamp: Time.current.iso8601 }
+        state[:inputs] = inputs if inputs.any?
+
+        update!(continuation_state: state, last_step_at: Time.current)
+      end
+
+      # Client answers to this task's elicitations, in the order they were requested
+      # @return [Array<ActiveSupport::HashWithIndifferentAccess>]
+      def input_responses
+        Array(continuation_state.to_h.with_indifferent_access[:inputs]).map(&:with_indifferent_access)
+      end
+
+      # JSON-RPC id of the elicitation the task is waiting on
+      # @return [String, nil]
+      def pending_input_request_id
+        return unless input_required?
+
+        continuation_state.to_h.with_indifferent_access.dig(:data, :request_id)
       end
 
       # Store partial result fragment (for streaming/incremental results)
@@ -273,12 +283,46 @@ module ActionMCP
       # Transition to input_required state and store pending input prompt
       # @param prompt [String] The prompt/question for the user
       # @param context [Hash] Additional context about the input request
-      def await_input!(prompt:, context: {})
+      # @param request_id [String] JSON-RPC id of the elicitation sent to the client
+      def await_input!(prompt:, context: {}, request_id: nil)
         with_lock do
           return false if terminal?
 
-          record_step!(:awaiting_input, data: { prompt: prompt, context: context })
+          record_step!(:awaiting_input, data: { prompt: prompt, context: context, request_id: request_id })
           require_input!
+        end
+      end
+
+      # Store the client's answer to the pending elicitation and resume the task
+      # @param request_id [String] JSON-RPC id of the client's response
+      # @param answer [Hash] ElicitResult: action and content
+      # @return [Boolean] true when the answer matched the pending elicitation
+      def receive_input!(request_id, answer)
+        resumed = false
+        with_lock do
+          next unless pending_input_request_id == request_id.to_s
+
+          record_step!(:input_received, data: { request_id: request_id.to_s },
+                                        inputs: input_responses + [ answer.to_h ])
+          resume!
+          resumed = true
+        end
+        enqueue_continuation if resumed
+        resumed
+      end
+
+      # Fail the task when the client answers the pending elicitation with an error
+      # @param request_id [String] JSON-RPC id of the client's response
+      # @param error [Hash] JSON-RPC error object
+      # @return [Boolean] true when the error matched the pending elicitation
+      def reject_input!(request_id, error)
+        with_lock do
+          return false unless pending_input_request_id == request_id.to_s
+
+          message = "Elicitation failed: #{error.to_h.with_indifferent_access[:message]}"
+          self.status_message = message
+          self.result_payload = ActionMCP::Server::ToolResult.execution_error(message).to_h
+          mark_failed!
         end
       end
 
@@ -292,14 +336,16 @@ module ActionMCP
           resume!
           resumed = true
         end
-        return unless resumed
-
-        # Re-enqueue the job to continue execution
-        params = (request_params || {}).with_indifferent_access
-        ActionMCP::ToolExecutionJob.perform_later(id, request_name, params[:arguments] || {}, params[:_meta] || {})
+        enqueue_continuation if resumed
       end
 
       private
+
+      # Re-enqueue the job with the original arguments; stored inputs reach the tool through the task
+      def enqueue_continuation
+        params = (request_params || {}).with_indifferent_access
+        ActionMCP::ToolExecutionJob.perform_later(id, request_name, params[:arguments] || {}, params[:_meta] || {})
+      end
 
       def set_last_updated_at
         self.last_updated_at ||= Time.current
