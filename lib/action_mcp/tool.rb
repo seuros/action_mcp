@@ -31,6 +31,7 @@ module ActionMCP
     class_attribute :_annotations, instance_accessor: false, default: {}
     class_attribute :_output_schema, instance_accessor: false, default: nil
     class_attribute :_requires_consent, instance_accessor: false, default: false
+    class_attribute :_asks_for_input, instance_accessor: false, default: false
     class_attribute :_output_schema_builder, instance_accessor: false, default: nil
     class_attribute :_additional_properties, instance_accessor: false, default: false
     class_attribute :_cached_schema_property_keys, instance_accessor: false, default: nil
@@ -199,6 +200,17 @@ module ActionMCP
       # Returns whether this tool requires consent
       def requires_consent?
         _requires_consent
+      end
+
+      # Declares that this tool may call request_input!, so an edge serving it can turn away
+      # a client that cannot answer before the tool runs
+      def asks_for_input!
+        self._asks_for_input = true
+      end
+
+      # Whether this tool may ask the client for input; consent is asked as input on stateless calls
+      def asks_for_input?
+        _asks_for_input || requires_consent?
       end
 
       # --------------------------------------------------------------------------
