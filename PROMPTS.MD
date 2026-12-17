@@ -12,13 +12,14 @@ multiple content types including text, images, audio, and resources.
 
 - Each prompt is a Ruby class inheriting from `ApplicationMCPPrompt`
 - Required elements:
+  - `prompt_name`: Optional; defaults to the class name without the `Prompt` suffix, underscored
   - `description`: Explain what the prompt does
   - `argument`: Define expected inputs with descriptions, requirements, and possible constraints
   - `perform`: Core logic that executes the prompt's function
 
 ### Callbacks
 
-ActionMCP::Prompt supports callbacks that run around the `perform` method, allowing you to:
+ActionMCP::Prompt supports `before_perform`, `around_perform` and `after_perform`. A block without parameters runs in the prompt instance; a block with one parameter receives the prompt. They let you:
 - Validate or transform arguments before processing
 - Perform pre-processing actions before the main logic executes
 - Handle post-processing of results after the main logic completes
@@ -31,8 +32,6 @@ These callbacks provide powerful hooks to extend and customize prompt behavior w
 
 Use these methods to structure the prompt interaction with various content types:
 
-#### Adding Messages via Render
-
 - `render(text: "message")`: Add a user message with text content
 - `render(text: "message", role: :assistant)`: Add an assistant message with text content
 - `render(image: "base64_data", mime_type: "image/png")`: Add an image to the conversation
@@ -42,28 +41,12 @@ Use these methods to structure the prompt interaction with various content types
 - `render(resource: "file://path/to/resource", mime_type: "application/octet-stream", blob: "base64_data")`: Add a
   resource with binary content
 
-#### Adding Messages Directly
-
-```ruby
-add_message(
-  role: "user|assistant",
-  content: {
-    type: "text|image|audio|resource",
-    text: "message", # For text type
-    data: "base64_data", # For image/audio binary data
-    mime_type: "image/png", # For non-text content
-    resource: "uri", # For resource types
-    blob: "base64_data" # For binary resource content
-  }
-)
-```
-
 ## Usage Pattern
 
 1. **Argument definition** happens through the `argument` method
 2. **Callback registration** can be added to extend the prompt's behavior
 3. **Prompt execution** occurs in the `perform` method
-4. **Message construction** uses `render` or `add_message` to build conversation
+4. **Message construction** uses `render` to build the conversation
 5. **Multiple messages and content types** can be added to create a rich conversation flow
 
 ## Example Prompts
@@ -94,8 +77,8 @@ class GreetingPrompt < ApplicationMCPPrompt
   end
 
   # After callback for logging or additional processing
-  after_perform do |result|
-    # Generated greeting for #{name} in #{style} style
+  after_perform do |prompt|
+    Rails.logger.info("Greeting prompt built for #{prompt.name}")
   end
 end
 ```
@@ -148,7 +131,7 @@ class ProductDemoPrompt < ApplicationMCPPrompt
   end
 
   # After callback to track usage
-  after_perform do |result|
+  after_perform do
     Analytics.track_product_demo(product_name, include_specs)
   end
 
@@ -183,3 +166,19 @@ end
 11. Use appropriate MIME types when including non-text content
 12. Structure multi-turn conversations with alternating user and assistant messages
 13. Callbacks can be used to mutate arguments, check for malicious input, or perform additional processing before and after the main prompt execution.
+
+## Errors
+
+Validation failures answer `prompts/get` with `invalid_params` and the validation messages. An exception raised in `perform` or a callback is reported to `Rails.error` and answered as an internal error.
+
+## Testing
+
+```ruby
+include ActionMCP::TestHelper
+
+assert_mcp_prompt_findable("greeting")
+result = execute_mcp_prompt("greeting", name: "ada", style: "formal")
+assert_equal 3, result.messages.size
+```
+
+More prompts live in `test/dummy/app/mcp/prompts`.

@@ -136,6 +136,7 @@ Born from the wisdom of the Anthropic conference, 2025-06-18 finally learned not
 - Features the legendary "Confused Deputy Problem" with detailed attack diagrams
 - PKCE with "secret verifier-challenge pairs" (very spy movie)
 - Authorization servers with trust issues: "SHOULD only redirect if it trusts the URI"
+- *ActionMCP's take:* no OAuth code in the gem. The Gateway and its identifiers verify whatever tokens your app's authorization server issues
 
 **📊 Structured Output** *(The Organized One)*
 - `outputSchema` for tool output validation (servers MUST conform, clients SHOULD validate) - for servers that want to add pronouns and emojis to their responses
@@ -369,7 +370,7 @@ Sandboxed iframe with `allow-scripts allow-same-origin`, and that's the entire p
 - ✅ `renders_ui` Tool DSL with class-load-time validation of URI scheme and visibility values
 - ✅ `ui(**)` class macro + `render_ui(template:)` / `render_ui(text:)` instance helper on ResourceTemplate
 - ✅ `_meta.ui` emission on templates, listed resources, and read content
-- ✅ `Capability#client_supports_ui?` / `client_supports_mcp_app?` for graceful degradation
+- ✅ `Capability#client_supports_ui?` / `client_supports_mcp_app?` for observability (responses do not branch on it)
 - ✅ Deprecated flat `_meta["ui/resourceUri"]` explicitly avoided, pinned by negative test
 
 #### **What ActionMCP Doesn't Ship (Yet):**
@@ -417,6 +418,8 @@ Sandboxed iframe with `allow-scripts allow-same-origin`, and that's the entire p
 
 ## Feature Comparison Matrix
 
+What each spec version defines. ActionMCP serves `2025-11-25` (stateful) and `2026-07-28` (stateless); the `2025-03-26` and `2025-06-18` columns are history, covered above.
+
 | Feature | 2025-03-26 | 2025-06-18 | 2025-11-25 | 2026-07-28 | Notes |
 |---------|------------|------------|------------|------------|-------|
 | **Protocol Version** | `2025-03-26` | `2025-06-18` | `2025-11-25` | `2026-07-28` | Stateful ones negotiate at `initialize`; stateless declares it per request |
@@ -430,7 +433,7 @@ Sandboxed iframe with `allow-scripts allow-same-origin`, and that's the entire p
 | **Task Notifications** | ❌ | ❌ | ✅ | 🧩 | `notifications/tasks/status` |
 | **Tool taskSupport** | ❌ | ❌ | ✅ | ❌ | `required` tools are hidden from stateless requests |
 | **JSON-RPC Batching** | ✅ | ❌ | ❌ | ❌ | 2025-06-18 learned to say no |
-| **OAuth 2.1** | ⚠️ Basic | ✅ Full | ✅ Full | ✅ Full | Progressive improvement |
+| **OAuth 2.1 (in the spec)** | ⚠️ Basic | ✅ Full | ✅ Full | ✅ Full | Spec-level. ActionMCP authenticates through Gateway identifiers; OAuth flows belong to the host app |
 | **Elicitation** | ❌ | ✅ | ✅ | ✅ | Via MRTR when stateless |
 | **_meta Fields** | ❌ | ✅ | ✅ | ✅ | Not Facebook, we promise. Mandatory in 2026-07-28 |
 | **Structured Output** | ❌ | ✅ | ✅ | ✅ | `output_schema` & `structuredContent` |
@@ -442,22 +445,6 @@ Sandboxed iframe with `allow-scripts allow-same-origin`, and that's the entire p
 | **StreamableHTTP** | ✅ | ✅ | ✅ | ✅ | Standard transport |
 | **Audio Content** | ✅ | ✅ | ✅ | ✅ | 2025-03-26's contribution |
 | **ActionMCP** | Retired | Retired | ✅ Stateful | ✅ Stateless | One endpoint serves both |
-
----------|------------|------------|-------------------|-------|
-| **Protocol Version** | `2025-03-26` | `2025-06-18` | `2025-11-25` | Newer can negotiate down |
-| **Tasks** | ❌ | ❌ | ✅ | The big one - async tool execution |
-| **Task State Machine** | ❌ | ❌ | ✅ | working → input_required → completed/failed/cancelled |
-| **Task Notifications** | ❌ | ❌ | ✅ | `notifications/tasks/status` |
-| **Tool taskSupport** | ❌ | ❌ | ✅ | required/optional/forbidden |
-| **JSON-RPC Batching** | ✅ | ❌ | ❌ | 2025-06-18 learned to say no |
-| **OAuth 2.1** | ⚠️ Basic | ✅ Full | ✅ Full | Progressive improvement |
-| **Elicitation** | ❌ | ✅ | ✅ | PhD-level feature |
-| **_meta Fields** | ❌ | ✅ | ✅ | Not Facebook, we promise |
-| **Structured Output** | ❌ | ✅ | ✅ | `output_schema` & `structuredContent` |
-| **Resource Links** | ❌ | ✅ | ✅ | Proper citations |
-| **Session Resumability** | ✅ | ✅ | ✅ | All are good at this |
-| **StreamableHTTP** | ✅ | ✅ | ✅ | Standard transport |
-| **Audio Content** | ✅ | ✅ | ✅ | 2025-03-26's contribution |
 
 ---
 
@@ -473,14 +460,14 @@ Sandboxed iframe with `allow-scripts allow-same-origin`, and that's the entire p
 
 ### **From 2025-06-18 to 2025-11-25:**
 1. **Run migrations** - `bundle exec rails db:migrate` for the tasks table
-2. **Configure Tasks capability** - Enable in `config/mcp.yml` if desired
+2. **Enable the Tasks capability** - `config.action_mcp.tasks_enabled = true`
 3. **Add taskSupport to tools** - Use `task_support :optional` for long-running tools
 4. **Handle Task responses** - Clients may receive `{ task: {...} }` instead of immediate results
-5. **Implement task polling** - Poll `tasks/get` for `notifications/tasks/status`
+5. **Implement task polling** - Poll `tasks/get`, or wait on `tasks/result`
 
 ### **From 2025-03-26 to 2025-06-18:**
 1. **Remove batch requests** - 2025-06-18 will reject them anyway
-2. **Add OAuth 2.1 support** - 2025-06-18 takes security seriously
+2. **Authenticate through the Gateway** - Register identifiers in `ApplicationGateway`; if you want OAuth 2.1, your app runs or trusts the authorization server and an identifier verifies its tokens
 3. **Consider elicitation** - For interactive workflows
 4. **Use _meta fields** - For extensibility (not Facebook)
 5. **Implement structured output** - If you like organization
@@ -498,13 +485,14 @@ Sandboxed iframe with `allow-scripts allow-same-origin`, and that's the entire p
 
 ## Technical Implementation Notes
 
-### **Authentication Evolution:**
-- **2025-03-26:** Basic auth, some OAuth support
-- **2025-06-18:** Full OAuth 2.1 Resource Server with metadata endpoints
-- **2025-11-25:** Same auth, now with task-level access control
+### **Authentication:**
+- **The spec:** 2025-03-26 introduced an OAuth 2.1 framework; 2025-06-18 made servers OAuth 2.1 Resource Servers with protected resource metadata
+- **ActionMCP:** ships no OAuth code. `ApplicationGateway` runs its identifier classes on every request, stateful or stateless; token issuance and metadata endpoints belong to your app, token verification is an identifier you write (see `GATEWAY.md`)
+- **Tasks:** carry `ActionMCP::Current.user` and `session_data` into the background job
+- **Stateless `requestState`:** bound to every identity the Gateway resolved
 
 ### **Session Management:**
-- **Stateful versions:** Support resumable sessions
+- **Stateful versions:** Sessions persist in the session store (`:volatile` or `:active_record`) across requests
 - **2026-07-28:** No sessions. `StatelessSession` lives for one request
 - **2025-06-18:** Enhanced with protocol discovery
 - **2025-11-25:** Tasks persist across session reconnections
@@ -520,7 +508,7 @@ Sandboxed iframe with `allow-scripts allow-same-origin`, and that's the entire p
 
 ### **Transport Layer:**
 - **HTTP/HTTPS Only:** No STDIO, ever
-- **Session Resumability:** Last-Event-ID support (stateful)
+- **No SSE:** POST answers with one JSON message, GET answers 405, so there is no `Last-Event-ID` resumption; a stateful session survives reconnects through `Mcp-Session-Id` and the `:active_record` store
 - **Task Polling:** `tasks/get` for checking task status (stateful)
 - **Per-request routing:** `_meta` protocol version selects stateless service, `initialize` selects stateful
 

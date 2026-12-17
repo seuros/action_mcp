@@ -1,119 +1,86 @@
 # ActionMCP Tools Guide
 
-## 🚀 START HERE: Use the Generator!
-
-**Don't write tools from scratch!** Use the Rails generator:
+## Start with the Generator
 
 ```bash
-# Simplest tool - just give it a name
-bin/rails generate action_mcp:tool AddNumbers
-
-# Tool that only reads data
+bin/rails generate action_mcp:tool AddNumbers --properties a:number:First:true b:number:Second:true
 bin/rails generate action_mcp:tool GetUserInfo --read-only
-
-# Tool that calls external APIs
-bin/rails generate action_mcp:tool FetchWeather --read-only --open-world
-
-# Tool that changes data
-bin/rails generate action_mcp:tool CreateOrder --destructive
-
-# Tool with custom properties
-bin/rails generate action_mcp:tool SendEmail to:string subject:string body:string --destructive --open-world
+bin/rails generate action_mcp:tool CreateOrder --destructive --description="Create an order"
+bin/rails generate action_mcp:tool ShowDashboard --ui=ui://views/dashboard
 ```
 
-## Generator Options Explained
+## Generator Options
 
-- `--read-only` - Tool only reads, doesn't change anything
-- `--destructive` - Tool can delete or modify data
-- `--idempotent` - Running twice with same input = same result
-- `--open-world` - Tool talks to external systems (APIs, files, etc.)
-- `--title "Pretty Name"` - Human-friendly name for UI display
+- `--properties name:type:description:required ...` - Properties to declare (space-separated)
+- `--description="..."` - Tool description
+- `--read-only` - Annotates the tool as read-only
+- `--destructive` - Annotates the tool as destructive
+- `--category=name` - Adds a `category` annotation
+- `--ui=ui://views/name` - Links the tool to an MCP Apps view with `renders_ui`
+
+The other annotations are class macros you add by hand: `title "Pretty Name"`, `idempotent`, `open_world`.
 
 ## What the Generator Creates
 
-Running `bin/rails generate action_mcp:tool CalculateSum` creates:
-
-**File:** `app/mcp/tools/calculate_sum_tool.rb`
+`bin/rails generate action_mcp:tool CalculateSum` writes `app/mcp/tools/calculate_sum_tool.rb` (template: `lib/generators/action_mcp/tool/templates/tool.rb.erb`):
 
 ```ruby
-# frozen_string_literal: true
-
 class CalculateSumTool < ApplicationMCPTool
-  tool_name "calculate_sum"
-  description "Calculate sum"
+  tool_name "calculate-sum"
+  description "Describe what this tool does"
 
   property :input, type: "string", description: "Input", required: true
 
   def perform
-    render(text: "Processing input")
-
-    # Optional outputs:
-    # render(audio: "<base64_data>", mime_type: "audio/mpeg")
-    # render(image: "<base64_data>", mime_type: "image/png")
-    # render(resource: "file://path", mime_type: "application/json", text: "{}")
-    # render(resource: "file://path", mime_type: "application/octet-stream", blob: "<base64_data>")
+    render(text: "Processing ")
   rescue => e
     report_error("Error: #{e.message}")
   end
 end
 ```
 
+The generated file also carries commented examples for `renders_ui`, `additional_properties` and other render types. Rename `tool_name` if you prefer underscores.
+
 ## Three Complete Examples
 
-### 1. Calculator Tool (Simplest)
+### 1. Calculator Tool
 
-**Generate:**
 ```bash
-bin/rails generate action_mcp:tool AddNumbers a:number b:number
+bin/rails generate action_mcp:tool AddNumbers --properties a:number:First:true b:number:Second:true
 ```
 
-**Modify the `perform` method:**
 ```ruby
 def perform
-  result = a + b
-  render(text: "#{a} + #{b} = #{result}")
+  render(text: "#{a} + #{b} = #{a + b}")
 end
 ```
 
-That's it! The tool now adds two numbers.
-
 ### 2. Database Reader Tool
 
-**Generate:**
 ```bash
 bin/rails generate action_mcp:tool GetUserCount --read-only
 ```
 
-**Modify the `perform` method:**
 ```ruby
 def perform
-  count = User.count
-  render(text: "Total users: #{count}")
+  render(text: "Total users: #{User.count}")
 end
 ```
 
 ### 3. Weather API Tool
 
-**Generate:**
 ```bash
-bin/rails generate action_mcp:tool GetWeather city:string --read-only --open-world
+bin/rails generate action_mcp:tool GetWeather --properties city:string:City:true --read-only
 ```
 
-**Modify the `perform` method:**
+Add `open_world` to the class body, since the tool calls an external API, then:
+
 ```ruby
 def perform
-  # Your API call here
-  weather_data = fetch_weather_for(city)
-  render(text: "Weather in #{city}: #{weather_data[:temp]}°C, #{weather_data[:description]}")
+  weather = fetch_weather_for(city)
+  render(text: "Weather in #{city}: #{weather[:temp]}°C, #{weather[:description]}")
 rescue => e
   report_error("Could not fetch weather: #{e.message}")
-end
-
-private
-
-def fetch_weather_for(city)
-  # Your HTTP request logic here
-  { temp: 22, description: "Sunny" }
 end
 ```
 
@@ -131,7 +98,10 @@ class AdminBaseTool < ApplicationMCPTool
   private
 
   def require_admin!
-    report_error("Admin access required") unless current_user&.admin?
+    return if current_user&.admin?
+
+    report_error("Admin access required")
+    throw :abort
   end
 end
 
@@ -170,10 +140,12 @@ end
 ## Property Types
 
 - `"string"` - Text input
-- `"number"` - Numeric input (integer or float)
+- `"number"` - Numeric input (cast to Float)
+- `"integer"` - Integer input
 - `"boolean"` - true/false
-- `"array"` - List of items
-- `"object"` - ⚠️ **Limited support** - See Input Schema Limitations below
+- `"object"` - Limited support; see Input Schema Limitations below
+
+For lists, use `collection :name, type: "string"` (or `"number"`, `"integer"`), which emits a JSON Schema array.
 
 ## Schema Keywords
 
@@ -456,23 +428,7 @@ def perform
 end
 ```
 
-**Enable validation to catch mismatches:**
-
-ActionMCP can validate structured content against your schema. Add `json_schemer` to your Gemfile:
-
-```ruby
-# Gemfile
-gem 'json_schemer', '~> 2.4'
-```
-
-Then enable validation:
-
-```ruby
-# config/environments/development.rb
-config.action_mcp.validate_structured_content = true
-```
-
-When enabled, `render structured:` will raise `ActionMCP::StructuredContentValidationError` if data doesn't match schema.
+**Validation:** when a tool declares `output_schema`, `render structured:` validates the data against it (with `json_schemer`, a gem dependency) and raises `ActionMCP::StructuredContentValidationError` on a mismatch.
 
 ### Input vs Output Schema Differences
 
@@ -497,7 +453,7 @@ When enabled, `render structured:` will raise `ActionMCP::StructuredContentValid
 
 ## Render Options
 
-You can call `render` multiple times to show progress:
+You can call `render` multiple times; every rendered item is returned together in the tool result:
 
 ```ruby
 def perform
@@ -568,435 +524,200 @@ end
 - External API calls that change data
 - Any destructive operations
 
-**Consent Flow:**
-1. Tool called without consent → Returns error -32002
-2. Client grants consent for specific tool
-3. Tool executes normally for that session
+**Consent flow:**
+- **Stateful session:** a call without consent answers JSON-RPC error `-32002`. Consent is session-scoped and lasts until revoked:
+
+  ```ruby
+  session.consent_granted_for?("delete_user")
+  session.grant_consent("delete_user")
+  session.revoke_consent("delete_user")
+  ```
+
+- **Stateless request:** consent is asked as the tool's first input request ("Allow the tool 'delete_user' to run?"). Declining returns a tool error result.
+
+## Asking the User for Input
+
+`request_input!` asks the client a question through form-mode elicitation and returns the answer, an indifferent-access hash with `action` (`"accept"`, `"decline"`, `"cancel"`) and `content`. An accepted answer that does not match `requested_schema` ends the call as a tool error. Declare `asks_for_input!` on tools that call it, so an edge serving the tool can refuse a client that cannot answer before the tool runs.
 
 ```ruby
-# Managing consent programmatically
-session.consent_granted_for?("delete_user")  # Check consent
-session.grant_consent("delete_user")         # Grant consent
-session.revoke_consent("delete_user")        # Revoke consent
+class PlanTripTool < ApplicationMCPTool
+  asks_for_input!
+
+  def perform
+    destination = request_input!(
+      prompt: "Where to?",
+      requested_schema: { type: "object", properties: { city: { type: "string" } }, required: [ "city" ] }
+    )
+    return render(text: "Trip cancelled") unless destination[:action] == "accept"
+
+    render(text: "Planning a trip to #{destination[:content][:city]}")
+  end
+end
 ```
+
+`request_input!` needs a context that can pause:
+
+- **Task (stateful):** the task moves to `input_required` and the server sends `elicitation/create`; the client's response resumes the task.
+- **Stateless request:** the call answers `resultType: "input_required"` with the question and an encrypted `requestState`; the client retries the same request with `inputResponses` and the `requestState`.
+- **Plain synchronous stateful call:** reports a tool error.
+
+Each resumed run starts `perform` over and replays earlier answers in call order, so code before a `request_input!` call must be deterministic and safe to repeat. Do side effects after the last question. Working examples: `test/dummy/app/mcp/tools/plan_trip_tool.rb`, `book_flight_tool.rb`.
 
 ## Testing Your Tool
 
-### 1. Check if your tool is registered:
+### 1. Check that it is registered
+
 ```bash
-bundle exec rails action_mcp:list_tools
+bin/rails action_mcp:list_tools
 ```
 
-### 2. Test with MCP Inspector:
-```bash
-# Start your MCP server
-bundle exec rails s -c mcp.ru -p 62770
+### 2. Exercise it with MCP Inspector
 
-# In another terminal, run the inspector
+```bash
+bin/mcp
 npx @modelcontextprotocol/inspector --url http://localhost:62770
 ```
 
-**⚠️ Important Testing Notes:**
+Test with the Inspector or a strict SDK as well as with an LLM client: frontier models paper over broken schemas and missing fields, and SDK validation keeps getting stricter. (`"float"` and `"array_float"` types worked until the JavaScript SDK started enforcing JSON Schema types.)
 
-- **Always test with MCP Inspector** for true spec compliance validation
-- **Don't rely solely on Claude Code testing** - Frontier models will "fix" broken schemas and missing fields, giving false confidence
-- **SDK strictness is increasing** - What works today with "vibed" clients may break tomorrow with strict validation
-- **Historical example:** `"float"` and `"array_float"` types worked until the JavaScript SDK was patched to enforce proper JSON Schema types
+### 3. Write a test
 
-### 3. Write a test:
 ```ruby
-# test/mcp/tools/your_tool_test.rb
+# test/mcp/tools/add_numbers_tool_test.rb
 require "test_helper"
 require "action_mcp/test_helper"
 
-class YourToolTest < ActiveSupport::TestCase
+class AddNumbersToolTest < ActiveSupport::TestCase
   include ActionMCP::TestHelper
 
-  test "does the thing" do
-    assert_tool_findable("your_tool")
-    result = execute_tool("your_tool", input: "test")
-    assert_tool_output(result, "Expected output")
-  end
-
-  test "consent required tool" do
-    # Tool should require consent first
-    assert_raises ActionMCP::ConsentRequiredError do
-      execute_tool("delete_user", user_id: "123")
-    end
-
-    # Grant consent and try again
-    session.grant_consent("delete_user")
-    result = execute_tool("delete_user", user_id: "123")
-    assert_tool_output(result, "User deleted")
+  test "adds" do
+    assert_mcp_tool_findable("add-numbers")
+    result = execute_mcp_tool("add-numbers", a: 1, b: 2)
+    assert_mcp_tool_output([ { type: "text", text: "1.0 + 2.0 = 3.0" } ], result)
   end
 end
 ```
+
+`execute_mcp_tool` calls the tool directly, without a session, Gateway or consent check. Test consent, input requests and tasks with integration tests against the endpoint (see `test/integration` in this repository).
 
 ## Quick Checklist
 
-✅ Used the generator? `bin/rails generate action_mcp:tool ToolName`
-✅ Tool inherits from `ApplicationMCPTool`?
-✅ Has unique `tool_name`?
-✅ Has clear `description`?
-✅ Properties match what you use in `perform`?
-✅ Using `render` to return results?
-✅ Tool shows up in `rails action_mcp:list_tools`?
+- Generated with `bin/rails generate action_mcp:tool ToolName`?
+- Inherits from `ApplicationMCPTool`?
+- Unique `tool_name` and a clear `description`?
+- Properties match what `perform` uses?
+- Results returned with `render` (or `render structured:`)?
+- Listed by `bin/rails action_mcp:list_tools`?
 
 ## Error Handling and Clear Messages
 
-Tools should return clear error messages to the LLM using the `render` method:
+Report failures the LLM should see with `report_error`, which returns a tool error result:
 
 ```ruby
 class FileReaderTool < ApplicationMCPTool
-  def perform
-    unless File.exist?(file_path)
-      report_error("File not found: #{file_path}")
-      return
-    end
+  property :file_path, type: "string", required: true
 
-    begin
-      content = File.read(file_path)
-      render(text: "File contents: #{content}")
-    rescue => e
-      report_error("Could not read file: #{e.message}")
-    end
+  def perform
+    return report_error("File not found: #{file_path}") unless File.exist?(file_path)
+
+    render(text: File.read(file_path))
+  rescue => e
+    report_error("Could not read file: #{e.message}")
   end
 end
 ```
 
-**Error Types:**
-- **Validation errors** - Automatic from property validation
-- **Consent errors** - Code -32002 when consent required
-- **Tool errors** - Use `report_error("Clear message for LLM")`
-- **Success responses** - Use `render(text: "Success message")`
+**Error types:**
+- **Validation errors** - from property schemas and Rails validations, before `perform`
+- **Consent required** - JSON-RPC `-32002` on a stateful session
+- **Tool errors** - `report_error("Clear message for LLM")`
+- **Unhandled exceptions** - reported to `Rails.error`, answered as an internal error
 
 ## Common Issues
 
-**Tool not showing up in list?**
-- Make sure it inherits from `ApplicationMCPTool`
-- Check the file is in `app/mcp/tools/`
-- Restart your server
-- Verify with `bundle exec rails action_mcp:list_tools`
+**Tool not listed?**
+- It inherits from `ApplicationMCPTool` and lives under `app/mcp/`
+- It is in the active profile (`bin/rails action_mcp:show_profile[primary]`)
+- In stateless requests, `task_required!` tools are hidden
+- Restart the server
 
-**Getting "undefined method" errors?**
-- Property names become method names: `property :user_id` → use `user_id` in perform
-- Check spelling matches exactly
-- Properties are automatically validated and accessible
+**"undefined method" errors?**
+- Property names become methods: `property :user_id` → `user_id` in `perform`
 
 **Validation errors?**
-- Required properties must be provided
-- Check your validates rules
-- Error will show which validation failed
-- Use Rails validations for complex rules
-
-**Consent errors?**
-- Tool returns error -32002 when consent required
-- Grant consent using `session.grant_consent(tool_name)`
-- Consent is session-scoped and persists until revoked
+- Required properties must be provided; the error lists what failed
 
 **Session not found?**
-- Ensure session exists in session store
-- Check session ID is properly passed in headers
-- Use fixtures in tests for consistent sessions
+- The `Mcp-Session-Id` is unknown or terminated, or lives in another process under the `:volatile` store
 
 ## Advanced Features
 
 ### Multiple Output Types
+
 ```ruby
 def perform
-  # Text output
-  render(text: "Processing started...")
-
-  # Image output
-  chart_data = generate_chart
-  render(image: chart_data, mime_type: "image/png")
-
-  # Audio output
-  audio_data = text_to_speech("Processing complete")
-  render(audio: audio_data, mime_type: "audio/mpeg")
-
-  # File resource
-  render(resource: "file://output.json",
-         mime_type: "application/json",
-         text: results.to_json)
+  render(text: "Report ready")
+  render(image: chart_png_base64, mime_type: "image/png")
+  render(audio: speech_mp3_base64, mime_type: "audio/mpeg")
+  render(resource: "file://output.json", mime_type: "application/json", text: results.to_json)
+  render_resource_link(uri: "reports://42.json", name: "Report 42", mime_type: "application/json")
 end
 ```
 
 ### Authentication Context
+
 ```ruby
 def perform
-  # Access authenticated user
-  if current_user
-    render(text: "Hello, #{current_user.name}!")
-  else
-    render(text: "Hello, anonymous user!")
-  end
-
-  # Access other gateway identifiers
-  if current_organization
-    render(text: "Organization: #{current_organization.name}")
-  end
+  render(text: "Hello, #{current_user&.name || 'anonymous'}!")
+  render(text: "Tenant: #{session_data['tenant_id']}")
 end
 ```
 
+`current_user` comes from the Gateway; `session_data` is whatever `ApplicationGateway#configure_session` stored. See [GATEWAY.md](GATEWAY.md).
+
 ### Profile-Based Tool Exposure
-```ruby
-# Only available in specific profiles
-# Configure in config/mcp.yml:
-# admin_profile:
-#   tools:
-#     - admin_tool
-#     - delete_user
+
+List tools by name under a profile in `config/mcp.yml`:
+
+```yaml
+shared:
+  profiles:
+    admin:
+      tools: [manage_users, delete_user]
 ```
 
 ## Performance Tips
 
-1. **Use database indexes** for property lookups
-2. **Cache expensive operations** within the perform method
-3. **Limit output size** for large datasets
-4. **Use background jobs** for long-running operations
-5. **Stream progress** with multiple render calls
+1. Use database indexes for property lookups
+2. Limit output size for large datasets
+3. Run long operations as tasks (below)
 
-## Resumable Tools (Long-Running Operations)
+## Tasks (Long-Running Operations)
 
-Tools can now be resumable, supporting long-running operations with progress tracking, human-in-the-loop interaction, and automatic resilience via Rails 8.1's `ActiveJob::Continuable` feature.
-
-### When to Use Resumable Tools
-
-✅ **Use resumable tools for:**
-- Tools that take more than a few seconds to complete
-- Multi-step processes requiring user input
-- Operations that might be interrupted (deployments, network issues)
-- Tools needing progress updates during execution
-- Complex workflows with multiple checkpoints
-
-❌ **Don't use for:**
-- Quick operations (< 1 second)
-- Simple read-only tools
-- Operations that must complete atomically
-
-### Enabling Resumable Steps
-
-Define resumable steps in your tool using the DSL:
+On a stateful session, tools can run as MCP Tasks: the call returns a task at once and the tool runs in `ActionMCP::ToolExecutionJob` (Active Job, queue `mcp_tasks`).
 
 ```ruby
-class LongRunningToolTool < ApplicationMCPTool
-  tool_name "long_running_tool"
-  description "Tool with progress tracking and resumption"
+# config/application.rb
+config.action_mcp.tasks_enabled = true
+```
 
-  property :file_path, type: "string", required: true
-  property :timeout, type: "number", default: 300
-
-  # Define checkpoints where the tool can be resumed
-  resumable_steps do
-    step :validate_input, "Validating inputs"
-    step :prepare_environment, "Setting up environment"
-    step :process_data, "Processing data"
-    step :save_results, "Saving results"
-  end
+```ruby
+class BatchIndexTool < ApplicationMCPTool
+  task_required!   # or task_optional!; default is task_forbidden!
+  collection :items, type: "string", required: true
 
   def perform
-    # Work on the first step
-    render(text: "Starting operation...")
-
-    # Validate inputs
-    validate_file_exists(file_path)
-
-    # Report progress
-    report_progress!(percent: 10, message: "Validated inputs")
-
-    # Process the file
-    result = process_file(file_path)
-
-    # Update progress mid-operation
-    report_progress!(percent: 50, message: "File processing complete")
-
-    # If human input is needed, request it
-    if result[:needs_confirmation]
-      request_input!(
-        prompt: "Do you want to save these changes?",
-        context: { changes: result[:changes].length }
-      )
-
-      # After input is provided via tasks/resume, execution resumes here
-      save_changes(result)
+    items.each_with_index do |item, index|
+      index_item(item)
+      report_progress!(percent: ((index + 1) * 100.0 / items.size).round,
+                       message: "Indexed #{index + 1} of #{items.size}")
     end
-
-    # Final update
-    report_progress!(percent: 100, message: "Operation complete")
-    render(text: "Successfully processed #{result[:items_processed]} items")
-  end
-
-  private
-
-  def validate_file_exists(path)
-    unless File.exist?(path)
-      report_error("File not found: #{path}")
-    end
-  end
-
-  def process_file(path)
-    # Your processing logic here
-    { items_processed: 100, needs_confirmation: true, changes: [] }
-  end
-
-  def save_changes(result)
-    # Process the user input from continuation_state
-    # This executes after tasks/resume is called with the input
+    render(text: "Indexed #{items.size} items")
   end
 end
 ```
 
-### Progress Reporting
-
-Update progress while the tool is executing:
-
-```ruby
-def perform
-  total_items = data.length
-
-  data.each_with_index do |item, index|
-    process(item)
-
-    # Report progress
-    percent = ((index + 1) / total_items.to_f * 100).round
-    report_progress!(
-      percent: percent,
-      message: "Processing #{index + 1} of #{total_items}"
-    )
-  end
-
-  render(text: "Processed all #{total_items} items")
-end
-```
-
-### Human-in-the-Loop Workflows
-
-Request user input to continue execution:
-
-```ruby
-def perform
-  # Perform initial analysis
-  analysis = analyze_data(input)
-
-  # If we need user confirmation
-  if analysis[:requires_decision]
-    request_input!(
-      prompt: analysis[:question],
-      context: {
-        recommendations: analysis[:recommendations],
-        risk_level: analysis[:risk_level]
-      }
-    )
-
-    # Execution stops here until tasks/resume is called
-    # with user's input in the 'input' parameter
-  end
-
-  # This code runs after tasks/resume provides input
-  user_input = continuation_state[:input]
-  process_decision(user_input)
-
-  render(text: "Decision processed: #{user_input}")
-end
-```
-
-### Client-Side Resume Flow
-
-To resume a task that's awaiting input:
-
-```bash
-# Get the task status
-curl -X POST http://localhost:62770/ \
-  -H "Content-Type: application/json" \
-  -H "Mcp-Session-Id: YOUR_SESSION_ID" \
-  -d '{
-    "jsonrpc": "2.0",
-    "id": 1,
-    "method": "tasks/get",
-    "params": {"taskId": "task-123"}
-  }'
-
-# When status is "input_required", resume with input
-curl -X POST http://localhost:62770/ \
-  -H "Content-Type: application/json" \
-  -H "Mcp-Session-Id: YOUR_SESSION_ID" \
-  -d '{
-    "jsonrpc": "2.0",
-    "id": 2,
-    "method": "tasks/resume",
-    "params": {
-      "taskId": "task-123",
-      "input": {"decision": "proceed"}
-    }
-  }'
-```
-
-### Automatic Resilience
-
-Resumable tools automatically handle failures with:
-
-1. **Retry Logic** - Failed jobs retry with exponential backoff (up to 3 attempts)
-2. **Step Persistence** - Last completed step is saved in the database
-3. **Continuation State** - Tool state can be serialized and restored
-4. **Task Status Updates** - Real-time progress via WebSocket notifications
-
-The job automatically moves to a terminal state (`completed` or `failed`) even if the job crashes or is interrupted:
-
-```ruby
-# In your resumable tool
-def perform
-  @task = step(:load_task, task_id)
-  return if @task.nil? || @task.terminal?
-
-  @session = step(:validate_session, @task)
-  return unless @session
-
-  @tool = step(:prepare_tool, @session, tool_name, arguments)
-  return unless @tool
-
-  step(:execute_tool) do
-    # Your tool code runs here with automatic resilience
-    # If this step fails, it's retried or marked as failed
-  end
-end
-```
-
-### Testing Resumable Tools
-
-```ruby
-class YourResumableToolTest < ActiveSupport::TestCase
-  include ActionMCP::TestHelper
-
-  test "tool can be resumed with input" do
-    # Create a task for the resumable tool
-    session = ActionMCP::Session.create!
-    task = session.tasks.create!(
-      id: "test-123",
-      request_name: "your_tool",
-      request_params: { input: "test" },
-      status: "input_required"
-    )
-
-    # Simulate resuming with user input
-    task.update(continuation_state: { input: { decision: "yes" } })
-    task.resume_from_continuation!
-
-    # Assert the resumed task completes
-    assert task.reload.completed?
-  end
-end
-```
-
-### Best Practices
-
-1. **Call `report_progress!` regularly** to keep clients informed
-2. **Use meaningful step names** for debugging and monitoring
-3. **Always handle `input_required` state** gracefully
-4. **Store partial results** in continuation_state for recovery
-5. **Validate input** when resuming from continuation
-6. **Set reasonable timeouts** to avoid hanging jobs
-7. **Log important transitions** between steps
+The client adds `"task": { "ttl": 120000 }` to the `tools/call` params, then uses `tasks/get` (status and progress), `tasks/result` (waits for a terminal state), `tasks/list` and `tasks/cancel`. `report_progress!` is a no-op outside task mode. A task in `input_required` is waiting for the answer to a `request_input!` question. Transient database errors are retried; other failures mark the task `failed`.
 
 ## Introspection API
 
@@ -1023,13 +744,3 @@ This is a class method available on any `ActionMCP::Tool` subclass. The result i
 5. **Sanitize user inputs** before database queries
 6. **Use parameterized queries** to prevent SQL injection
 
-## Remember
-
-1. **Always use the generator** - It sets up everything correctly
-2. **Properties become methods** - `property :name` means you can use `name` in perform
-3. **Multiple renders are fine** - Show progress with multiple render calls
-4. **Consent protects users** - Use for any destructive operations
-5. **Test thoroughly** - Use TestHelper for comprehensive testing
-6. **Context matters** - Error messages adapt to HTTP vs direct calls
-
-That's it! You now know how to create powerful, secure MCP tools. Start with the generator and build from there.
