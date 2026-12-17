@@ -365,7 +365,9 @@ module ActionMCP
     # model the tools reference into boot.
     def prepare_mcp_components
       if defer_mcp_components_load?
-        @mcp_components_state = (:deferred if mcp_components_load_needed? || mcp_apps_enabled)
+        # Decided at boot: the profile active at the first registry read may be narrower
+        @deferred_mcp_dir = mcp_components_load_needed?
+        @mcp_components_state = (:deferred if @deferred_mcp_dir || mcp_apps_enabled)
       else
         @mcp_components_state = nil
         load_mcp_components
@@ -385,7 +387,7 @@ module ActionMCP
 
         @mcp_components_state = :loading
         begin
-          load_mcp_components
+          load_mcp_components(mcp_dir: @deferred_mcp_dir)
           @mcp_components_state = nil
         ensure
           @mcp_components_state = :deferred if @mcp_components_state == :loading
@@ -396,8 +398,8 @@ module ActionMCP
     private
 
     # Views register after app/mcp so rebuilt manifests replace stale templates on dev reloads.
-    def load_mcp_components
-      eager_load_if_needed
+    def load_mcp_components(mcp_dir: mcp_components_load_needed?)
+      ensure_mcp_components_loaded if mcp_dir
       Apps::ViewManifest.load! if mcp_apps_enabled
     end
 
