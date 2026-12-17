@@ -215,13 +215,7 @@ namespace :action_mcp do
 
     puts "\n\e[36mSession Storage:\e[0m"
     puts "  Session Store Type: #{config.session_store_type}"
-    puts "  Client Session Store: #{config.client_session_store_type || 'default'}"
     puts "  Server Session Store: #{config.server_session_store_type || 'default'}"
-
-    puts "\n\e[36mThread Pool:\e[0m"
-    puts "  Min Threads: #{config.min_threads || 'default'}"
-    puts "  Max Threads: #{config.max_threads || 'default'}"
-    puts "  Max Queue: #{config.max_queue || 'default'}"
 
     puts "\n\e[36mAuthentication:\e[0m"
     methods = config.authentication_methods

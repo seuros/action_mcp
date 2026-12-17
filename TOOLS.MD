@@ -13,12 +13,13 @@ bin/rails generate action_mcp:tool ShowDashboard --ui=ui://views/dashboard
 
 - `--properties name:type:description:required ...` - Properties to declare (space-separated)
 - `--description="..."` - Tool description
+- `--title="..."` - Human-readable title annotation
 - `--read-only` - Annotates the tool as read-only
 - `--destructive` - Annotates the tool as destructive
+- `--idempotent` - Annotates the tool as idempotent
+- `--open-world` - Annotates the tool as reaching external systems
 - `--category=name` - Adds a `category` annotation
 - `--ui=ui://views/name` - Links the tool to an MCP Apps view with `renders_ui`
-
-The other annotations are class macros you add by hand: `title "Pretty Name"`, `idempotent`, `open_world`.
 
 ## What the Generator Creates
 
@@ -70,10 +71,10 @@ end
 ### 3. Weather API Tool
 
 ```bash
-bin/rails generate action_mcp:tool GetWeather --properties city:string:City:true --read-only
+bin/rails generate action_mcp:tool GetWeather --properties city:string:City:true --read-only --open-world
 ```
 
-Add `open_world` to the class body, since the tool calls an external API, then:
+`--open-world` marks it as calling an external API. Then:
 
 ```ruby
 def perform

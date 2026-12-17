@@ -14,7 +14,7 @@ module ActionMCP
     #
     # @example Configuration
     #   # config/mcp.yml
-    #   authentication_methods: ["warden"]
+    #   authentication: ["warden"]
     #
     # @example With Devise
     #   # In your controller or middleware, ensure Warden is configured:

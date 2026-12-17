@@ -49,6 +49,32 @@ class InstallGeneratorTest < Rails::Generators::TestCase
     end
   end
 
+  test "generated gateway admits anonymous callers in test and asks for an API key in production" do
+    run_generator
+    sandbox = Module.new
+    sandbox.module_eval(File.read(File.join(destination_root, "app/mcp/application_gateway.rb")))
+    gateway_class = sandbox::ApplicationGateway
+    config = YAML.safe_load_file(File.join(destination_root, "config/mcp.yml"))
+    request = ActionDispatch::Request.new(Rack::MockRequest.env_for("/"))
+
+    with_authentication(config["shared"].merge(config["test"])["authentication"]) do
+      gateway = gateway_class.new(request).call
+      assert_equal "anonymous", gateway.user.id
+    end
+
+    with_authentication(config["shared"].merge(config["production"])["authentication"]) do
+      error = assert_raises(ActionMCP::UnauthorizedError) { gateway_class.new(request).call }
+      assert_equal "Missing API key", error.message
+    end
+
+    # An older generated mcp.yml listed none everywhere; staging still gets no anonymous access
+    Rails.stub(:env, ActiveSupport::EnvironmentInquirer.new("staging")) do
+      with_authentication([ "none" ]) do
+        assert_raises(ActionMCP::UnauthorizedError) { gateway_class.new(request).call }
+      end
+    end
+  end
+
   test "generator creates mcp/config.ru rackup file" do
     run_generator
     assert_file "mcp/config.ru" do |content|
@@ -89,5 +115,15 @@ class InstallGeneratorTest < Rails::Generators::TestCase
   test "generator shows do not mount warning" do
     output = run_generator
     assert_match(/Do NOT mount ActionMCP::Engine in your routes\.rb/, output)
+  end
+
+  private
+
+  def with_authentication(methods)
+    original = ActionMCP.configuration.authentication_methods
+    ActionMCP.configuration.authentication_methods = methods
+    yield
+  ensure
+    ActionMCP.configuration.authentication_methods = original
   end
 end

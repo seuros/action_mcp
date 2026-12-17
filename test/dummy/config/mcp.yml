@@ -5,11 +5,8 @@ shared:
   authentication: ["jwt", "none"]  # Try JWT first, fallback to none for dev
 
   # Session store configuration
-  # Global session store type used by both client and server (default: volatile in dev/test, active_record in production)
+  # Session store type (default: volatile in dev/test, active_record in production)
   # session_store_type: volatile
-
-  # Client-specific session store type (falls back to session_store_type if not specified)
-  # client_session_store_type: volatile
 
   # Server-specific session store type (falls back to session_store_type if not specified)
   # server_session_store_type: active_record
@@ -69,12 +66,6 @@ development:
   # Session store - use active_record for Falcon multi-process compatibility
   session_store_type: active_record
 
-
-  # Thread pool configuration (optional)
-  # min_threads: 5     # Minimum number of threads in the pool
-  # max_threads: 10    # Maximum number of threads in the pool
-  # max_queue: 100     # Maximum number of tasks that can be queued
-
 # Test environment
 test:
   # JWT first, fallback to none for testing environment
@@ -98,10 +89,4 @@ production:
       resources: []
 
   # session_store_type: active_record
-  # client_session_store_type: active_record
   # server_session_store_type: active_record
-
-  # Thread pool configuration (optional)
-  # min_threads: 10
-  # max_threads: 20
-  # max_queue: 500

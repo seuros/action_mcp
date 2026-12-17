@@ -36,13 +36,7 @@ module ActionMCP
                   :gateway_class,
                   # --- Session Store Options ---
                   :session_store_type,
-                  :client_session_store_type,
                   :server_session_store_type,
-                  # --- Thread Pool Options ---
-                  :min_threads,
-                  :max_threads,
-                  :max_queue,
-                  :connects_to,
                   # --- Tasks Options (MCP 2025-11-25) ---
                   :tasks_enabled,
                   :tasks_list_enabled,
@@ -106,7 +100,6 @@ module ActionMCP
 
       # Session Store
       @session_store_type = Rails.env.production? ? :active_record : :volatile
-      @client_session_store_type = nil # defaults to session_store_type
       @server_session_store_type = nil # defaults to session_store_type
 
       # Whitelist of allowed identity attribute names to prevent method shadowing
@@ -334,11 +327,6 @@ module ActionMCP
       capabilities
     end
 
-    # Get effective client session store type (falls back to global session_store_type)
-    def client_session_store_type
-      @client_session_store_type || @session_store_type
-    end
-
     # Get effective server session store type (falls back to global session_store_type)
     def server_session_store_type
       @server_session_store_type || @session_store_type
@@ -447,16 +435,6 @@ module ActionMCP
       # Create a wrapper that handles both symbol and string keys
       config = HashWithIndifferentAccess.new(app_config)
 
-      # Extract thread pool settings
-      @min_threads = config["min_threads"] if config["min_threads"]
-
-      @max_threads = config["max_threads"] if config["max_threads"]
-
-      @max_queue = config["max_queue"] if config["max_queue"]
-
-      # Extract connects_to setting
-      @connects_to = config["connects_to"] if config["connects_to"]
-
       # Extract verbose logging setting
       @verbose_logging = config["verbose_logging"] if app_config.key?("verbose_logging")
 
@@ -468,11 +446,6 @@ module ActionMCP
 
       # Extract session store configuration
       @session_store_type = config["session_store_type"].to_sym if config["session_store_type"]
-
-      # Extract client and server session store types
-      if config["client_session_store_type"]
-        @client_session_store_type = config["client_session_store_type"].to_sym
-      end
 
       if config["server_session_store_type"]
         @server_session_store_type = config["server_session_store_type"].to_sym

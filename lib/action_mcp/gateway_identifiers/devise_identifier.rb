@@ -14,7 +14,7 @@ module ActionMCP
     #
     # @example Configuration
     #   # config/mcp.yml
-    #   authentication_methods: ["devise"]
+    #   authentication: ["devise"]
     #
     # @example Custom Devise middleware setup
     #   # In your application, you might set this in a before_action:

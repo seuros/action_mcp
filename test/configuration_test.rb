@@ -193,19 +193,16 @@ class ConfigurationTest < ActiveSupport::TestCase
     assert_equal :volatile, @config.session_store_type
   end
 
-  test "client and server session store types fall back to global type" do
+  test "server session store type falls back to global type" do
     @config.session_store_type = :active_record
 
-    assert_equal :active_record, @config.client_session_store_type
     assert_equal :active_record, @config.server_session_store_type
   end
 
-  test "client and server session store types can be set independently" do
-    @config.client_session_store_type = :volatile
-    @config.server_session_store_type = :active_record
+  test "server session store type can be set independently" do
+    @config.server_session_store_type = :volatile
 
-    assert_equal :volatile, @config.client_session_store_type
-    assert_equal :active_record, @config.server_session_store_type
+    assert_equal :volatile, @config.server_session_store_type
   end
 
   test "thread-local profile override" do

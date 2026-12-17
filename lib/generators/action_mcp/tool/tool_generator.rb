@@ -10,8 +10,11 @@ module ActionMCP
       argument :name, type: :string, required: true, banner: "ToolName"
 
       class_option :description, type: :string, default: "Describe what this tool does"
+      class_option :title, type: :string, default: nil
       class_option :read_only, type: :boolean, default: false
       class_option :destructive, type: :boolean, default: false
+      class_option :idempotent, type: :boolean, default: false
+      class_option :open_world, type: :boolean, default: false
       class_option :category, type: :string, default: nil
       class_option :properties, type: :array, default: [], banner: "name:type:description:required"
       class_option :ui, type: :string, default: nil, banner: "ui://views/my-view",

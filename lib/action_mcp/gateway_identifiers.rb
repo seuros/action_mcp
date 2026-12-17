@@ -16,11 +16,12 @@ module ActionMCP
   #
   # @example Configuration
   #   # config/mcp.yml
-  #   authentication_methods: ["warden", "api_key"]
+  #   authentication: ["warden", "api_key"]
   module GatewayIdentifiers
     autoload :WardenIdentifier, "action_mcp/gateway_identifiers/warden_identifier"
     autoload :DeviseIdentifier, "action_mcp/gateway_identifiers/devise_identifier"
     autoload :RequestEnvIdentifier, "action_mcp/gateway_identifiers/request_env_identifier"
     autoload :ApiKeyIdentifier, "action_mcp/gateway_identifiers/api_key_identifier"
+    autoload :NoneIdentifier, "action_mcp/gateway_identifiers/none_identifier"
   end
 end

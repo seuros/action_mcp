@@ -15,7 +15,7 @@ module ActionMCP
     #
     # @example Configuration
     #   # config/mcp.yml
-    #   authentication_methods: ["request_env"]
+    #   authentication: ["request_env"]
     #
     # @example Nginx/Proxy setup
     #   # Your proxy/gateway might set headers like:

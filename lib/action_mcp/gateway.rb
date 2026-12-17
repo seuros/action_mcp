@@ -79,8 +79,10 @@ module ActionMCP
     def filter_active_identifiers
       configured_methods = ActionMCP.configuration.authentication_methods || []
 
-      # If no authentication methods configured, use all identifiers
-      return self.class.identifier_classes if configured_methods.empty?
+      # Unconfigured, every identifier applies except anonymous, which must be listed
+      if configured_methods.empty?
+        return self.class.identifier_classes.reject { |klass| klass.auth_method.to_s == "none" }
+      end
 
       # Normalize configured methods to strings for consistent comparison
       normalized_methods = configured_methods.map(&:to_s)

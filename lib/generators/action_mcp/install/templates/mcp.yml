@@ -1,15 +1,13 @@
 # ActionMCP Configuration
 
 shared:
-  # Authentication configuration - array of methods to try in order
-  authentication: ["none"]  # No authentication required by default
+  # Authentication methods the ApplicationGateway may try, in its identified_by order.
+  # Every environment requires an API key unless it lists its own methods below.
+  authentication: ["api_key"]
 
   # Session store configuration
-  # Global session store type used by both client and server (default: volatile in dev/test, active_record in production)
+  # Session store type (default: volatile in dev/test, active_record in production)
   # session_store_type: volatile
-
-  # Client-specific session store type (falls back to session_store_type if not specified)
-  # client_session_store_type: volatile
 
   # Server-specific session store type (falls back to session_store_type if not specified)
   # server_session_store_type: active_record
@@ -54,21 +52,16 @@ shared:
 
 # Development environment
 development:
+  # Anonymous access for local clients
+  authentication: ["none"]
+
   # Development-specific purpose description
   # server_instructions:
   #   - "Development server for testing your MCP integration"
   #   - "Use for prototyping and experimenting with tools"
 
-  # Session store examples for development
-  # Use volatile client sessions for faster development
-  # client_session_store_type: volatile
-  # Use persistent server sessions to maintain state across restarts
+  # Persistent server sessions keep state across restarts
   # server_session_store_type: active_record
-
-  # Thread pool configuration (optional)
-  # min_threads: 5     # Minimum number of threads in the pool
-  # max_threads: 10    # Maximum number of threads in the pool
-  # max_queue: 100     # Maximum number of tasks that can be queued
 
 # Test environment
 test:
@@ -79,8 +72,8 @@ test:
 
 # Production environment
 production:
-  # Configure authentication methods for production (customize as needed)
-  authentication: ["none"]
+  # API keys from User#api_key; swap for warden, devise or a custom identifier as needed
+  authentication: ["api_key"]
 
   # Additional production profiles for external clients
   profiles:
@@ -90,10 +83,4 @@ production:
       resources: []
 
   # session_store_type: active_record
-  # client_session_store_type: active_record
   # server_session_store_type: active_record
-
-  # Thread pool configuration (optional)
-  # min_threads: 10
-  # max_threads: 20
-  # max_queue: 500

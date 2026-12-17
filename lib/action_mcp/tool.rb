@@ -19,6 +19,9 @@ module ActionMCP
     # the rest describe each item.
     COLLECTION_ARRAY_KEYWORDS = %i[minItems maxItems uniqueItems].freeze
 
+    # JSON Schema types a property may declare; arrays go through collection.
+    PROPERTY_TYPES = %w[string number integer boolean object null].freeze
+
     # --------------------------------------------------------------------------
     # Class Attributes for Tool Metadata and Schema
     # --------------------------------------------------------------------------
@@ -40,7 +43,6 @@ module ActionMCP
     class_attribute :_output_schemer, instance_accessor: false, default: nil
     class_attribute :_property_aliases, instance_accessor: false, default: {}
     class_attribute :_task_support, instance_accessor: false, default: :forbidden
-    class_attribute :_resumable_steps_block, instance_accessor: false, default: nil
 
     validate :input_arguments_match_schema
 
@@ -251,22 +253,6 @@ module ActionMCP
         }
       end
 
-      # --------------------------------------------------------------------------
-      # Resumable Steps DSL (ActiveJob::Continuable support)
-      # --------------------------------------------------------------------------
-      # Defines resumable execution steps for long-running tools
-      # @param block [Proc] Block containing step definitions
-      # @return [void]
-      def resumable_steps(&block)
-        self._resumable_steps_block = block
-      end
-
-      # Checks if tool has resumable steps defined
-      # @return [Boolean]
-      def resumable_steps_defined?
-        _resumable_steps_block.present?
-      end
-
       # Sets or retrieves the additionalProperties setting for the input schema
       # @param enabled [Boolean, Hash] true to allow any additional properties,
       #   false to disallow them, or a Hash for typed additional properties
@@ -402,6 +388,18 @@ module ActionMCP
       def schema_keywords(opts)
         opts.transform_keys { |key| key.to_s.camelize(:lower).to_sym }
       end
+
+      # One recognized type, or a non-empty union of distinct ones.
+      def validate_property_type!(prop_name, type, allowed = PROPERTY_TYPES)
+        types = Array(type).map(&:to_s)
+        invalid = types - allowed
+        return if types.any? && types.uniq.size == types.size && invalid.empty?
+
+        found = invalid.first || type
+        raise ArgumentError, "Invalid JSON Schema type #{found.inspect} for '#{prop_name}' in #{name}. " \
+                             "Use one of #{allowed.join(', ')}, or a union of distinct ones; " \
+                             "for arrays use `collection :#{prop_name}, type: \"string\"` with the item type."
+      end
     end
 
     # --------------------------------------------------------------------------
@@ -427,6 +425,8 @@ module ActionMCP
     # @example
     #   property :tool, type: "string", enum: -> { current_user.allowed_tools }
     def self.property(prop_name, type: "string", description: nil, required: false, default: nil, **opts)
+      validate_property_type!(prop_name, type)
+
       if _property_aliases.key?(prop_name.to_s)
         raise ArgumentError, "Cannot define property '#{prop_name}' because it is already defined as an alias"
       end
@@ -467,6 +467,8 @@ module ActionMCP
     #   collection :labels, type: "string", enum: -> { current_user.labels }, min_items: 1, unique_items: true
     def self.collection(prop_name, type:, description: nil, required: false, default: [], **opts)
       raise ArgumentError, "Type is required for a collection" if type.nil?
+
+      validate_property_type!(prop_name, type)
 
       if _property_aliases.key?(prop_name.to_s)
         raise ArgumentError, "Cannot define collection '#{prop_name}' because it is already defined as an alias"

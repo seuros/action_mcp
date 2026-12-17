@@ -74,12 +74,15 @@ Built-in identifiers in `ActionMCP::GatewayIdentifiers`:
 | `DeviseIdentifier` | `devise` | `request.env["devise.user"]` |
 | `ApiKeyIdentifier` | `api_key` | `X-API-Key`, Bearer token or `api_key` param |
 | `RequestEnvIdentifier` | `request_env` | headers set by an upstream proxy (`X-User-ID`, ...) |
+| `NoneIdentifier` | `none` | nothing; resolves an anonymous user |
+
+The generated `ApplicationGateway` registers all but `RequestEnvIdentifier`, which is added only behind a trusted proxy; `NoneIdentifier` refuses every request outside development and test; the generated `config/mcp.yml` sets `authentication: ["none"]` for development and test and `["api_key"]` everywhere else.
 
 Generate a new one with `bin/rails generate action_mcp:identifier ApiToken --auth-method=api_token` (writes `app/mcp/identifiers/api_token_identifier.rb`). More examples (JWT, bearer token, Rack session, custom header, open access) are in `test/dummy/app/mcp`.
 
 ### Choosing Identifiers per Environment
 
-`authentication` in `config/mcp.yml` lists the `auth_method`s the gateway may try. Identifiers whose `auth_method` is not listed are skipped; an empty or missing list allows all registered identifiers.
+`authentication` in `config/mcp.yml` lists the `auth_method`s the gateway may try. Identifiers whose `auth_method` is not listed are skipped; an empty or missing list allows every registered identifier except `none`, which applies only when listed.
 
 ```yaml
 development:

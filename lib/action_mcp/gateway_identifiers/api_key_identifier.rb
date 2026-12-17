@@ -16,7 +16,7 @@ module ActionMCP
     #
     # @example Configuration
     #   # config/mcp.yml
-    #   authentication_methods: ["api_key"]
+    #   authentication: ["api_key"]
     #
     # @example API Key usage
     #   # Via Authorization header:
@@ -33,11 +33,9 @@ module ActionMCP
 
       def resolve
         api_key = extract_api_key
-        raise Unauthorized, "Missing API key" unless api_key
+        raise Unauthorized, "Missing API key" unless api_key.is_a?(String) && api_key.present?
 
-        # Look up user by API key
-        # Assumes you have an api_key or api_token field on your User model
-        user = User.find_by(api_key: api_key) || User.find_by(api_token: api_key)
+        user = find_user(api_key)
         raise Unauthorized, "Invalid API key" unless user
 
         # Optional: Check if API key is still valid (not expired, user active, etc.)
@@ -50,6 +48,16 @@ module ActionMCP
         end
 
         user
+      end
+
+      private
+
+      # Looks up User by whichever of api_key / api_token columns it has.
+      def find_user(api_key)
+        columns = %w[api_key api_token] & User.column_names
+        raise Unauthorized, "User has no api_key or api_token column" if columns.empty?
+
+        columns.lazy.filter_map { |column| User.find_by(column => api_key) }.first
       end
     end
   end

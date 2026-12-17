@@ -9,20 +9,21 @@
 # You can use them directly or customize them for your needs.
 
 class ApplicationGateway < ActionMCP::Gateway
-  # Register your identifier classes in order of preference
-  # The first successful identifier will be used
+  # Identifiers are tried in order; the first that resolves wins.
+  # `authentication:` in config/mcp.yml picks which of them apply per environment:
+  #   warden      - user set by Warden/Devise middleware (request.env["warden"])
+  #   devise      - user placed in request.env["devise.user"]
+  #   api_key     - User.find_by(api_key:) from Bearer token, X-API-Key header or ?api_key=
+  #   none        - anonymous user, for development and test (refused elsewhere)
+  identified_by ActionMCP::GatewayIdentifiers::WardenIdentifier,
+                ActionMCP::GatewayIdentifiers::DeviseIdentifier,
+                ActionMCP::GatewayIdentifiers::ApiKeyIdentifier,
+                ActionMCP::GatewayIdentifiers::NoneIdentifier
 
-  # Option 1: Use built-in identifiers (recommended for common patterns)
-  # identified_by ActionMCP::GatewayIdentifiers::WardenIdentifier  # For Warden/Devise
-  # identified_by ActionMCP::GatewayIdentifiers::ApiKeyIdentifier  # For API key auth
-  # identified_by ActionMCP::GatewayIdentifiers::RequestEnvIdentifier  # For custom headers
+  # Behind a proxy that sets X-User-ID and strips client copies, add
+  # ActionMCP::GatewayIdentifiers::RequestEnvIdentifier and list request_env.
 
-  # Option 2: Use multiple auth methods (tries in order)
-  # identified_by ActionMCP::GatewayIdentifiers::WardenIdentifier,
-  #               ActionMCP::GatewayIdentifiers::ApiKeyIdentifier
-
-  # Option 3: Create custom identifiers (see examples below)
-  # identified_by CustomUserIdentifier, CustomAdminIdentifier
+  # Custom identifiers (see examples below) go in the identified_by list above.
 
   # Override configure_session to persist authentication context on the session.
   # Called after every successful authentication. Tools access it via session.session_data.

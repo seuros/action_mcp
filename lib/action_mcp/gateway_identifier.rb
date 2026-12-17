@@ -109,12 +109,12 @@ module ActionMCP
       end
 
       # Declares what authentication method this identifier handles.
-      # This should match values in your authentication_methods configuration.
+      # This should match a value in the `authentication` list of config/mcp.yml.
       #
       # @param method [Symbol, String] The auth method name (e.g., :session, :api_key)
       # @example
       #   authenticates :api_key
-      #   # Matches authentication_methods: ["api_key"] in config
+      #   # Matches authentication: ["api_key"] in config/mcp.yml
       def authenticates(method)
         @auth_method = method.to_s
       end

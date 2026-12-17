@@ -4,7 +4,7 @@ class <%= class_name %> < ApplicationMCPTool
   tool_name "<%= tool_name %>"
   description "<%= description %>"
 <% if options[:title] %>
-  title "<%= options[:title] %>"
+  title <%= options[:title].inspect %>
 <% end %>
 <% if options[:read_only] %>
   read_only

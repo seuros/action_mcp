@@ -24,7 +24,7 @@ module ActionMCP
         say "\nIdentifier generated successfully!", :green
         say "\nNext steps:", :blue
         say "1. Configure authentication methods in config/mcp.yml:"
-        say "   authentication_methods: [\"#{auth_method}\"]", :yellow
+        say "   authentication: [\"#{auth_method}\"]", :yellow
         say "\n2. Register in ApplicationGateway:"
         say "   identified_by #{class_name}", :yellow
         say "\n3. Customize the resolve method in app/mcp/identifiers/#{file_name}.rb"

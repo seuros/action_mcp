@@ -384,7 +384,7 @@ class ApiTokenIdentifier < ActionMCP::GatewayIdentifier
 end
 ```
 
-Built-in identifiers in `ActionMCP::GatewayIdentifiers`: `WardenIdentifier`, `DeviseIdentifier`, `ApiKeyIdentifier`, `RequestEnvIdentifier`. Generate your own with `bin/rails generate action_mcp:identifier Name --auth-method=name`. Examples (JWT, bearer token, session, custom header) are in `test/dummy/app/mcp`.
+Built-in identifiers in `ActionMCP::GatewayIdentifiers`: `WardenIdentifier`, `DeviseIdentifier`, `ApiKeyIdentifier`, `RequestEnvIdentifier`, `NoneIdentifier` (anonymous). The generated `ApplicationGateway` registers all but `RequestEnvIdentifier` (trusted proxies only), `NoneIdentifier` works only in development and test, and the generated `config/mcp.yml` allows `none` in development and test, `api_key` elsewhere. Generate your own with `bin/rails generate action_mcp:identifier Name --auth-method=name`. Examples (JWT, bearer token, session, custom header) are in `test/dummy/app/mcp`.
 
 Tools, prompts and templates read the caller through `current_user`, `current_gateway` and `session_data`. Identity names must be listed in `config.action_mcp.allowed_identity_keys` (default `user api_key jwt bearer token account session`).
 
@@ -505,7 +505,7 @@ Authentication failures answer HTTP 401. Tool failures the LLM should see go thr
 
 1. **Session not found (404)**: the session expired, was terminated, or lives in another process with the `:volatile` store
 2. **Tool not listed**: check it inherits from `ApplicationMCPTool`, sits in `app/mcp`, and is in the active profile (`action_mcp:show_profile`)
-3. **Every request is 401**: `ApplicationGateway` registers no identifier (the generated one starts empty), none resolves, or `authentication` in `config/mcp.yml` names no registered identifier's `auth_method`
+3. **Every request is 401**: `ApplicationGateway` registers no identifier, none resolves (production defaults to `api_key`), or `authentication` in `config/mcp.yml` names no registered identifier's `auth_method`
 4. **Middleware conflicts**: start from `test/dummy/mcp_vanilla.ru`
 
 ## Profiles

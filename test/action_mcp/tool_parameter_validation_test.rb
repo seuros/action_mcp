@@ -18,6 +18,14 @@ class ActionMCP::ToolParameterValidationTest < ActiveSupport::TestCase
     assert_match(/not an array/, tool.errors.full_messages.join)
   end
 
+  test "property rejects a type JSON Schema does not define" do
+    error = assert_raises(ArgumentError) { AddTool.property :tags, type: "array_string" }
+
+    assert_match(/"array_string"/, error.message)
+    assert_match(/collection :tags/, error.message)
+    assert_equal %w[x y], AddTool.schema_property_keys
+  end
+
   test "accepts valid numeric parameters" do
     tool = AddTool.new(x: 3.14, y: 2.71)
 
