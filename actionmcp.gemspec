@@ -9,6 +9,7 @@ Gem::Specification.new do |spec|
   spec.email       = [ 'terminale@gmail.com' ]
   spec.homepage    = 'https://github.com/seuros/action_mcp'
   spec.summary     = 'Lightweight Model Context Protocol (MCP) server toolkit for Ruby/Rails'
+  spec.required_ruby_version = '>= 4.0'
   spec.description = 'A streamlined, production-focused toolkit for building MCP servers in Rails applications. ' \
                      'Provides essential base classes, authentication gateways, and HTTP transport ' \
                      'with minimal dependencies.'

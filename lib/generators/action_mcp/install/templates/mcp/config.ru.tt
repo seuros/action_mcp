@@ -37,5 +37,5 @@ Signal.trap("TERM") do
 end
 
 # IMPORTANT: Use ActionMCP.server (not ActionMCP::Engine directly).
-# ActionMCP.server initializes PubSub and other required subsystems.
+# ActionMCP.server returns the Rack app that serves MCP requests.
 run ActionMCP.server

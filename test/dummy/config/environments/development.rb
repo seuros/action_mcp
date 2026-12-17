@@ -13,7 +13,7 @@ Rails.application.configure do
   config.logger.formatter = Logger::Formatter.new
   config.log_level = :debug
 
-  # Reduce ActiveRecord query logging noise from solid_mcp
+  # Keep ActiveRecord query logging out of the development log
   config.active_record.logger = nil
 
   # Make code changes take effect immediately without server restart.

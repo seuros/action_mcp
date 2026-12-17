@@ -83,7 +83,6 @@ class InstallGeneratorTest < Rails::Generators::TestCase
     assert_match(/ActionMCP has been installed successfully!/, output)
     assert_match(/Files created:/, output)
     assert_match(/Configuration:/, output)
-    assert_match(/Available adapters:/, output)
     assert_match(/Next steps:/, output)
   end
 

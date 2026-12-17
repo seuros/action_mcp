@@ -53,17 +53,6 @@ class MCPSpecificationComplianceTest < ActionDispatch::IntegrationTest
     end
   end
 
-  # Test 2: Authorization header validation (OAuth 2.1 compliance)
-  test "authorization headers should follow OAuth 2.1 requirements" do
-    skip "OAuth 2.1 implementation test - requires OAuth setup"
-
-    # If OAuth is implemented, test:
-    # - Bearer token format
-    # - Token validation
-    # - WWW-Authenticate header on 401
-    # - Resource parameter binding
-  end
-
   # Test 3: Protocol version validation
   test "protocol version should be validated correctly" do
     # Test with supported version
