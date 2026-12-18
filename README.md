@@ -356,6 +356,21 @@ location /mcp {
 
 When the proxy serves the endpoint under a path, set `config.action_mcp.base_path` to match (here `"/mcp"`). With Passenger inside Nginx, point `passenger_startup_file` at `mcp/config.ru` in a separate `passenger_app_group_name`.
 
+#### SolidMCP
+
+[SolidMCP](https://github.com/seuros/solid_mcp) replaces the Rack server with a Rust edge that starts and supervises your Rails app. The edge holds SSE streams, stateful sessions and tools waiting on `request_input!`, so Rails threads only run tool calls. It needs PostgreSQL, and Gateways that authenticate through Rack middleware (Warden, Devise JWT) are not supported behind it yet.
+
+```ruby
+# Gemfile
+gem "solid_mcp"
+```
+
+```bash
+bundle exec solid_mcp serve   # 127.0.0.1:62770, endpoint /mcp
+```
+
+Configuration lives in `SOLID_MCP_*` environment variables; see its README.
+
 ## Authentication with Gateway
 
 `ApplicationGateway` authenticates every MCP HTTP request (stateful and stateless, including `initialize`, GET and DELETE). It tries its identifier classes in order; the first that resolves an identity wins. Failures answer HTTP 401 with a `WWW-Authenticate: Bearer` challenge and a JSON-RPC error body. When no gateway class is defined, requests are not authenticated. Full reference: [GATEWAY.md](GATEWAY.md).
