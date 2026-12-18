@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.301.0](https://github.com/seuros/action_mcp/compare/action_mcp/v0.300.0...action_mcp/v0.301.0) (2026-12-18)
+
+
+### ⚠ BREAKING CHANGES
+
+* removes the never-used min_threads, max_threads, max_queue, connects_to and client_session_store_type settings and Tool.resumable_steps.
+
+### Features
+
+* **apps:** vendor ext-apps 2.1.0 ([3889400](https://github.com/seuros/action_mcp/commit/3889400abcc9361c3ad4fc55882410bf2946448f))
+
+
+### Bug Fixes
+
+* a fresh install authenticates; invalid tool types fail at definition ([bd52e25](https://github.com/seuros/action_mcp/commit/bd52e2585b6a12bd5d295fb2738bd74dbbc34ac5))
+* load app/mcp on the first registry read whatever profile is active ([b690815](https://github.com/seuros/action_mcp/commit/b6908155d2c91d681a23ca039da5ef801e4bb937))
+
+
+### Miscellaneous Chores
+
+* breaking changes bump the minor version before 1.0 ([7c4481c](https://github.com/seuros/action_mcp/commit/7c4481c83458d2a87e7c76a37bd344abe88d8ab5))
+
 ## [0.300.0](https://github.com/seuros/action_mcp/compare/action_mcp/v0.205.0...action_mcp/v0.300.0) (2026-12-16)
 
 
