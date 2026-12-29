@@ -60,7 +60,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ruby-version: ["4.0"]
+        ruby-version: ["4.0", "4.1"]
         rails-version: ["~> 8.1.1", "dev"]
 
     env:
@@ -96,7 +96,7 @@ jobs:
           bin/rails db:migrate
 
       - name: Run tests
-        run: bin/rails test
+        run: bundle exec rake test
 
       - name: Run system tests (MCP Apps in headless Chrome)
         run: bin/rails test:system
@@ -105,7 +105,7 @@ jobs:
         if: matrix.rails-version == 'dev'
         env:
           ACTION_MCP_API_ONLY: "1"
-        run: bin/rails test test/action_mcp/render_ui_api_only_test.rb
+        run: bundle exec rake test TESTOPTS=test/action_mcp/render_ui_api_only_test.rb
 
   test-sqlite3:
     name: Tests (SQLite3, Ruby ${{ matrix.ruby-version }}, Rails ${{ matrix.rails-version }})
@@ -115,12 +115,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ruby-version: ["4.0"]
+        ruby-version: ["4.0", "4.1"]
         rails-version: ["~> 8.1.1", "dev"]
 
     env:
       RAILS_ENV: test
-      DATABASE_URL: sqlite3:tmp/test.sqlite3
+      DATABASE_URL: sqlite3:${{ github.workspace }}/test/dummy/tmp/test.sqlite3
       RAILS_VERSION: ${{ matrix.rails-version }}
 
     steps:
@@ -141,7 +141,7 @@ jobs:
           bin/rails db:migrate
 
       - name: Run tests
-        run: bin/rails test
+        run: bundle exec rake test
 
       - name: Run system tests (MCP Apps in headless Chrome)
         run: bin/rails test:system
@@ -150,4 +150,4 @@ jobs:
         if: matrix.rails-version == 'dev'
         env:
           ACTION_MCP_API_ONLY: "1"
-        run: bin/rails test test/action_mcp/render_ui_api_only_test.rb
+        run: bundle exec rake test TESTOPTS=test/action_mcp/render_ui_api_only_test.rb

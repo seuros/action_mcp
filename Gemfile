@@ -37,11 +37,10 @@ gem "minitest", ">= 5.25", group: :test
 gem "minitest-mock", group: :test # Separate gem in Ruby 4.0+
 gem "minitest-reporters", group: :test
 gem "maxitest", group: :test
-gem "padded_cell", group: :test
+gem "padded_cell", "~> 0.6", group: :test
 gem "capybara", group: :test
 gem "cuprite", group: :test
 
 # File system watching for development
 gem "listen", group: :development
 gem "rails_lens", require: false, group: :development
-

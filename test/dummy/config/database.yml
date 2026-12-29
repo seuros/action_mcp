@@ -21,6 +21,8 @@ test:
   primary:
     <<: *sqlite_defaults
     database: db/test.sqlite3
+    # From the engine root, db/migrate points to the uninstalled migrations.
+    migrations_paths: <%= Rails.root.join("db/migrate") %>
 <% if ENV["DATABASE_URL"] %>
     url: <%= ENV["DATABASE_URL"] %>
 <% end %>

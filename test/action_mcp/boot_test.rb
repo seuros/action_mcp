@@ -14,9 +14,13 @@ class ActionMCP::BootTest < ActiveSupport::TestCase
   end
 
   test "the replaced version constants remain as deprecated stateful aliases" do
+    previous = Warning[:deprecated]
+    Warning[:deprecated] = true
     assert_output(nil, /deprecated/) do
       assert_equal ActionMCP::STATEFUL_VERSIONS, ActionMCP::SUPPORTED_VERSIONS
       assert_equal ActionMCP::DEFAULT_PROTOCOL_VERSION, ActionMCP::LATEST_VERSION
     end
+  ensure
+    Warning[:deprecated] = previous
   end
 end
